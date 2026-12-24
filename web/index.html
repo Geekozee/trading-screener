@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Road to Pro Trader — AI Desk</title>
+  <link rel="stylesheet" href="/static/style.css?v=19" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot" aria-hidden="true"></div>
+      <h1>Road to Pro Trader</h1>
+      <span class="shariah-chip">SHARIAH</span>
+    </div>
+
+    <div class="topbar-right">
+      <div class="session-pill" id="sessionPill">
+        <span class="pill-dot"></span>
+        <span id="sessionClock">MYT</span>
+      </div>
+      <button type="button" class="btn-tele" id="openTeleBtn">
+        <span class="tele-dot" id="teleDot"></span>
+        <span id="teleBtnLabel">Telegram</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Clean Command Bar -->
+    <section class="controls-card" aria-label="Scanner Controls">
+      <div class="controls-top">
+        <div class="market-tabs" role="tablist" aria-label="Market Selector">
+          <button class="tab-btn active" data-market="us_scalp" role="tab" aria-selected="true">US Shariah</button>
+          <button class="tab-btn" data-market="bursa" role="tab" aria-selected="false">Bursa MY</button>
+          <button class="tab-btn" data-market="crypto" role="tab" aria-selected="false">Crypto Spot</button>
+          <button class="tab-btn tab-trial" data-market="forex_trial" role="tab" aria-selected="false">FX / Gold Trial</button>
+        </div>
+
+        <div class="primary-actions">
+          <select id="autoRefreshSelect" aria-label="Auto Refresh">
+            <option value="0">Manual</option>
+            <option value="30">Live 30s</option>
+            <option value="60">Live 60s</option>
+            <option value="180">Live 3m</option>
+          </select>
+          <button class="btn-primary" id="scanBtn">
+            <span id="scanBtnText">Scan Market</span>
+          </button>
+          <button type="button" class="btn-ghost" id="sendBriefingBtn" title="Send briefing to Telegram">Tele ↗</button>
+        </div>
+      </div>
+
+      <div class="controls-filters">
+        <label class="shariah-toggle">
+          <input type="checkbox" id="shariahOnlyToggle" checked />
+          <span>Shariah Only</span>
+        </label>
+
+        <div class="price-presets" aria-label="Price Filter">
+          <button type="button" class="preset-btn active" data-min="" data-max="">All</button>
+          <button type="button" class="preset-btn" data-min="0.30" data-max="1.50">0.30–1.50</button>
+          <button type="button" class="preset-btn" data-min="1.50" data-max="5.00">1.50–5.00</button>
+        </div>
+
+        <input type="number" id="minPriceInput" class="input-xs" placeholder="Min" min="0" step="0.05" aria-label="Min Price" />
+        <input type="number" id="maxPriceInput" class="input-xs" placeholder="Max" min="0" step="0.05" aria-label="Max Price" />
+        <input type="number" id="budgetInput" class="input-sm" value="1000" min="50" step="50" title="Budget per trade" aria-label="Budget" />
+        <input type="text" id="customTickers" class="input-grow" placeholder="+ Ticker (e.g. META, 5258.KL)" aria-label="Custom Ticker" />
+      </div>
+    </section>
+
+    <!-- Compact Desk Status Strip (Replaces 6 Giant Boxes) -->
+    <section class="status-strip">
+      <div class="ceo-line">
+        <span class="ceo-tag">DESK</span>
+        <span id="ceoSummary">Ready — press <strong>Scan Market</strong>.</span>
+      </div>
+      <div class="agents-pills" id="agentsPills" title="7 Active AI Agents">
+        <span class="apill" id="pillScout">1. Scout</span>
+        <span class="apill" id="pillChartist">2. Chartist</span>
+        <span class="apill" id="pillFund">3. Shariah</span>
+        <span class="apill" id="pillSentinel">4. News</span>
+        <span class="apill" id="pillRisk">5. Risk</span>
+        <span class="apill" id="pillPricer">6. Pricer</span>
+        <span class="apill" id="pillTac">7. Strategist</span>
+        <span class="muted" id="scanMeta">Idle</span>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="workspace-grid">
+      <!-- Left: Compact Market Watchlist -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Market Watchlist</h2>
+          <span class="muted" id="resultCount">0 assets</span>
+        </div>
+        <div id="resultsList" class="results-grid">
+          <div class="empty-state">
+            Click <strong>Scan Market</strong> to load live signals. Tap any card to view targets &amp; zones.
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Performance Stat + Quick Journal -->
+      <aside class="sidebar">
+        <!-- Sleek Stat Hero Card -->
+        <section class="panel stat-panel">
+          <div class="panel-header">
+            <h2>Performance Stat</h2>
+            <span class="muted" id="journalCount">0 trades</span>
+          </div>
+
+          <div class="hero-pnl">
+            <span class="hero-label">NET P&amp;L</span>
+            <strong id="kpiPnl">$0.00</strong>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-box">
+              <span>WIN RATE</span>
+              <strong id="kpiWinRate">0%</strong>
+            </div>
+            <div class="stat-box">
+              <span>CLOSED</span>
+              <strong id="kpiClosed">0</strong>
+            </div>
+            <div class="stat-box">
+              <span>WINS / AVG</span>
+              <strong class="pos" id="kpiAvgWin">0 • $0</strong>
+            </div>
+            <div class="stat-box">
+              <span>SL HIT / AVG</span>
+              <strong class="neg" id="kpiAvgLoss">0 • $0</strong>
+            </div>
+          </div>
+
+          <div class="table-wrap" style="margin-top:12px">
+            <table class="journal-table">
+              <thead>
+                <tr>
+                  <th>Asset</th>
+                  <th>In / Out</th>
+                  <th>P&amp;L</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="journalBody">
+                <tr><td colspan="4" class="muted center">No trades yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Compact Quick Log Form -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Quick Log Trade</h2>
+            <span class="tag-pill" id="calcGradePill">MANUAL</span>
+          </div>
+          <form id="tradeForm" class="trade-form">
+            <div class="form-row">
+              <input type="text" id="fSymbol" placeholder="Symbol (NVDA)" required />
+              <input type="number" id="fShares" step="any" min="0.0001" placeholder="Shares" required />
+            </div>
+            <div class="form-row three">
+              <input type="number" id="fEntry" step="any" min="0.0001" placeholder="Entry" required />
+              <input type="number" id="fSL" step="any" min="0.0001" placeholder="SL" required />
+              <input type="number" id="fTP" step="any" min="0.0001" placeholder="TP" required />
+            </div>
+            <div class="calc-preview">
+              <span>Risk <strong id="prevRisk">-</strong></span>
+              <span>Target <strong id="prevReward">-</strong></span>
+              <span>R:R <strong id="prevRR">-</strong></span>
+            </div>
+            <input type="text" id="fNotes" placeholder="Short note (optional)" />
+            <button type="submit" class="btn-success">Log Paper Trade</button>
+          </form>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Close Trade Dialog -->
+  <dialog id="closeDialog" class="modal">
+    <form method="dialog" id="closeTradeForm" class="modal-form">
+      <h3>Close Trade: <span id="closeSymbolLabel"></span></h3>
+      <p class="muted" id="closeMetaLabel"></p>
+      <input type="number" id="closeExitPrice" step="any" min="0.0001" placeholder="Exit Price" required />
+      <input type="text" id="closeExitNotes" placeholder="Exit note (TP1 / SL / BE)" />
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="cancelCloseBtn">Cancel</button>
+        <button type="submit" class="btn-primary">Save P&amp;L</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Telegram Setup Dialog -->
+  <dialog id="teleDialog" class="modal modal-wide">
+    <form method="dialog" id="teleForm" class="modal-form">
+      <h3>Telegram Bot Setup</h3>
+      <ol class="tele-steps">
+        <li>Message <strong>@BotFather</strong> → <code>/newbot</code> → copy <strong>Token</strong>.</li>
+        <li>Open your bot &amp; tap <strong>START</strong>.</li>
+        <li>Paste token below → <strong>Auto-Detect</strong> → <strong>Test &amp; Save</strong>.</li>
+      </ol>
+      <input type="text" id="teleTokenInput" placeholder="Bot Token" autocomplete="off" />
+      <div class="form-row">
+        <input type="text" id="teleChatIdInput" placeholder="Chat ID" />
+        <button type="button" class="btn-ghost" id="detectChatBtn">Auto-Detect</button>
+      </div>
+      <label class="shariah-toggle">
+        <input type="checkbox" id="teleAutoSendToggle" />
+        <span>Auto-send on Scan</span>
+      </label>
+      <div class="tele-status muted" id="teleStatusMsg"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="cancelTeleBtn">Close</button>
+        <button type="button" class="btn-ghost" id="testTeleBtn">Test</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js?v=20"></script>
+</body>
+</html>
