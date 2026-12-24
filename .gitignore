@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+journal.db
+telegram_config.json
+.env
