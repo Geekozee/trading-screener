@@ -196,6 +196,109 @@
     return "shariah-REVIEW";
   }
 
+  // ---------- Strategy Managers (Scalp / Day / Swing / Position) ----------
+  const STYLE_META = {
+    scalp: { icon: "⚡", short: "Sc", name: "Scalp", tf: "5m" },
+    day: { icon: "☀️", short: "Dy", name: "Day", tf: "1h" },
+    swing: { icon: "🌊", short: "Sw", name: "Swing", tf: "1D" },
+    position: { icon: "🏔️", short: "Po", name: "Position", tf: "1D/1W" },
+  };
+
+  function stanceClass(st) {
+    return "st-" + String(st || "WAIT").replace(/\s+/g, "_");
+  }
+
+  function renderStyleBadges(strategy) {
+    const ms = (strategy && strategy.managers) || [];
+    if (!ms.length) return "";
+    return `<div class="style-badges" title="Scalp / Day / Swing / Position managers">` + ms
+      .map((m) => {
+        const meta = STYLE_META[m.key] || { short: m.key };
+        const tip = `${m.name}: ${m.stance}${m.confidence ? " " + m.confidence + "%" : ""}`;
+        return `<span class="sbadge ${stanceClass(m.stance)}" title="${esc(tip)}">${esc(meta.short)}</span>`;
+      })
+      .join("") + `</div>`;
+  }
+
+  function renderManagerCard(m) {
+    const meta = STYLE_META[m.key] || { icon: "", name: m.name };
+    const p = m.plan;
+    const side = p ? p.side : "";
+    const planHtml = p
+      ? `<div class="mgr-levels">
+           <div><span>Entry</span><strong>${esc(currentPrefix)}${fmtPrice(p.entry)}</strong></div>
+           <div class="neg"><span>SL −${p.sl_pct}%</span><strong>${esc(currentPrefix)}${fmtPrice(p.sl)}</strong></div>
+           <div class="pos"><span title="${p.rr1}R">TP1 +${p.tp1_pct}%</span><strong>${esc(currentPrefix)}${fmtPrice(p.tp1)}</strong></div>
+           <div class="pos"><span title="${p.rr2}R">TP2 +${p.tp2_pct}%</span><strong>${esc(currentPrefix)}${fmtPrice(p.tp2)}</strong></div>
+         </div>
+         <div class="mgr-size muted">Risk ${p.risk_pct}% = ${esc(currentPrefix)}${p.risk_amt}${p.shares != null ? ` • Size <strong>${esc(p.shares)}</strong> (${esc(currentPrefix)}${p.position_cost})` : " • Saiz lot ikut risk ni"}${side === "SELL" ? " • <em>SELL plan (trial)</em>" : ""}</div>`
+      : `<div class="mgr-trigger muted">${esc(m.trigger || m.headline || "")}</div>`;
+    const notes = (m.notes || []).map((n) => `<li>${esc(n)}</li>`).join("");
+    const checks = (m.checks || [])
+      .map((c) => `<li class="chk-${esc(c.mark)}"><span class="chk-dot"></span><span>${esc(c.label)}</span><em>${esc(c.detail)}</em></li>`)
+      .join("");
+    return `
+      <div class="mgr-card ${stanceClass(m.stance)}">
+        <div class="mgr-head">
+          <div class="mgr-title"><span class="mgr-icon">${meta.icon}</span><strong>${esc(m.name)}</strong><span class="muted">${esc(m.timeframe)}</span></div>
+          <span class="mgr-pill ${stanceClass(m.stance)}">${esc(m.stance)}${m.confidence ? " " + m.confidence + "%" : ""}</span>
+        </div>
+        <div class="mgr-headline">${esc(m.headline || "")}</div>
+        <div class="mgr-hold muted">⏱ ${esc(m.hold)}</div>
+        ${planHtml}
+        ${notes ? `<ul class="mgr-notes">${notes}</ul>` : ""}
+        ${checks ? `<details class="mgr-checks"><summary>Checklist (${(m.checks || []).filter((c) => c.mark === "pass").length}/${(m.checks || []).length} ✓)</summary><ul>${checks}</ul></details>` : ""}
+      </div>`;
+  }
+
+  function renderStrategySection(strategy) {
+    const ms = (strategy && strategy.managers) || [];
+    if (!ms.length) return "";
+    const co = strategy.council || {};
+    const coCls = /BUY/.test(co.label || "") ? "pos" : /SELL|AVOID|BLOCKED/.test(co.label || "") ? "neg" : "muted";
+    return `
+      <div class="strat-section">
+        <div class="strat-head">
+          <span class="strat-title">STRATEGY MANAGERS</span>
+          <span class="council-pill ${coCls}">COUNCIL: ${esc(co.label || "-")}</span>
+        </div>
+        <div class="muted strat-note">${esc(co.note || "")}${co.best_style_name ? ` Paling sesuai: <strong>${esc(co.best_style_name)}</strong>.` : ""}</div>
+        <div class="mgr-grid">${ms.map(renderManagerCard).join("")}</div>
+      </div>`;
+  }
+
+  function renderStylePicks(data) {
+    const box = $("stylePicks");
+    if (!box) return;
+    const picks = data.style_picks || {};
+    const order = ["scalp", "day", "swing", "position"];
+    if (!(data.results || []).length) { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    box.innerHTML = order
+      .map((k) => {
+        const meta = STYLE_META[k];
+        const list = picks[k] || [];
+        const chips = list.length
+          ? list.map((p) => `<button type="button" class="pick-chip" data-pick="${esc(p.symbol)}" title="${esc(p.name)} • Entry ${fmtPrice(p.entry)} • SL ${fmtPrice(p.sl)} • TP1 ${fmtPrice(p.tp1)}">${esc(p.symbol)} <b>${p.confidence}%</b></button>`).join("")
+          : `<span class="muted pick-none">Tiada setup BUY</span>`;
+        return `<div class="style-col"><div class="style-col-head"><span>${meta.icon} ${meta.name}</span><em>${meta.tf}</em></div><div class="style-col-body">${chips}</div></div>`;
+      })
+      .join("");
+    box.querySelectorAll(".pick-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const sym = chip.dataset.pick;
+        const card = [...document.querySelectorAll(".stock-card")].find((c) => c.dataset.symbol === sym);
+        if (!card) return;
+        card.classList.add("expanded");
+        expandedSymbols.add(sym);
+        card.querySelector(".expand-hint") && (card.querySelector(".expand-hint").textContent = "Hide ▴");
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.classList.add("flash");
+        setTimeout(() => card.classList.remove("flash"), 1500);
+      });
+    });
+  }
+
   function renderResults(data) {
     currentPrefix = data.symbol_prefix || "$";
     lastScanResults = data.results || [];
@@ -212,7 +315,8 @@
     meta.dataset.base = data.scanned_at.split(" ")[1] || data.scanned_at;
     meta.textContent = meta.dataset.base;
 
-    ["pillScout", "pillChartist", "pillFund", "pillSentinel", "pillRisk", "pillPricer", "pillTac"].forEach((id) => {
+    renderStylePicks(data);
+    ["pillScout", "pillChartist", "pillFund", "pillSentinel", "pillRisk", "pillPricer", "pillTac", "pillStrat"].forEach((id) => {
       $(id)?.classList.add("active");
     });
 
@@ -351,6 +455,8 @@
                 <span class="grade-pill ${gCls}">${esc(item.grade)}</span>
               </div>
 
+              ${renderStyleBadges(item.strategy)}
+
               <div class="compact-footer">
                 <span>${esc(shortTarget)}</span>
                 <span class="expand-hint">${wasExpanded ? "Hide ▴" : "Open ▾"}</span>
@@ -423,6 +529,9 @@
                   <div class="muted" style="margin-top:4px; font-size:0.72rem">${esc(tac.entry_zone || "")}</div>
                 </div>
               </div>
+
+              <!-- 4 Strategy Managers + Council -->
+              ${renderStrategySection(item.strategy)}
 
               <!-- Deep TA & FA (Collapsed by Default) -->
               <div class="deep-grid">

@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Road to Pro Trader — AI Desk</title>
-  <link rel="stylesheet" href="/static/style.css?v=19" />
+  <link rel="stylesheet" href="/static/style.css?v=21" />
 </head>
 <body>
   <header class="topbar">
@@ -61,6 +61,8 @@
           <button type="button" class="preset-btn active" data-min="" data-max="">All</button>
           <button type="button" class="preset-btn" data-min="0.30" data-max="1.50">0.30–1.50</button>
           <button type="button" class="preset-btn" data-min="1.50" data-max="5.00">1.50–5.00</button>
+          <button type="button" class="preset-btn" data-min="5.00" data-max="20.00">5–20</button>
+          <button type="button" class="preset-btn" data-min="20.00" data-max="100.00">20–100</button>
         </div>
 
         <input type="number" id="minPriceInput" class="input-xs" placeholder="Min" min="0" step="0.05" aria-label="Min Price" />
@@ -76,7 +78,7 @@
         <span class="ceo-tag">DESK</span>
         <span id="ceoSummary">Ready — press <strong>Scan Market</strong>.</span>
       </div>
-      <div class="agents-pills" id="agentsPills" title="7 Active AI Agents">
+      <div class="agents-pills" id="agentsPills" title="7 Core Agents + 4 Strategy Managers">
         <span class="apill" id="pillScout">1. Scout</span>
         <span class="apill" id="pillChartist">2. Chartist</span>
         <span class="apill" id="pillFund">3. Shariah</span>
@@ -84,6 +86,7 @@
         <span class="apill" id="pillRisk">5. Risk</span>
         <span class="apill" id="pillPricer">6. Pricer</span>
         <span class="apill" id="pillTac">7. Strategist</span>
+        <span class="apill apill-mgr" id="pillStrat" title="Scalp • Day • Swing • Position managers">8. Managers ×4</span>
         <span class="muted" id="scanMeta">Idle</span>
       </div>
     </section>
@@ -96,6 +99,8 @@
           <h2>Market Watchlist</h2>
           <span class="muted" id="resultCount">0 assets</span>
         </div>
+        <!-- Strategy Desk: top picks per trading style (filled after scan) -->
+        <div id="stylePicks" class="style-picks" hidden></div>
         <div id="resultsList" class="results-grid">
           <div class="empty-state">
             Click <strong>Scan Market</strong> to load live signals. Tap any card to view targets &amp; zones.
@@ -225,6 +230,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=20"></script>
+  <script src="/static/app.js?v=21"></script>
 </body>
 </html>

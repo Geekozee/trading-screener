@@ -19,7 +19,13 @@ WATCHLISTS: dict[str, dict[str, Any]] = {
         "label": "US Stocks (Shariah Focus)",
         "currency": "USD",
         "symbol_prefix": "$",
-        "tickers": ["NVDA", "AAPL", "AMD", "TSLA", "MSFT", "AVGO", "MU", "INTC"],
+        "tickers": [
+            # Large-cap Shariah-focus liquid names ($40+)
+            "NVDA", "AAPL", "AMD", "TSLA", "MSFT", "AVGO", "MU", "INTC",
+            # Lower-priced liquid movers (~$1 - $40). Shariah Officer still gates each one.
+            "PLTR", "SNAP", "RIVN", "LCID", "NIO", "PLUG", "NOK", "ERIC",
+            "SOUN", "RKLB", "JOBY", "ACHR", "QS", "BB", "CHPT", "UUUU",
+        ],
     },
     "bursa": {
         "label": "Bursa Malaysia (SC Shariah)",
@@ -45,19 +51,33 @@ WATCHLISTS: dict[str, dict[str, Any]] = {
             "5183.KL",
             "5347.KL",
             "5225.KL",
+            # More liquid Bursa names (tech / construction / consumer / telco)
+            "0097.KL",
+            "0128.KL",
+            "5292.KL",
+            "7084.KL",
+            "5398.KL",
         ],
     },
     "crypto": {
         "label": "Crypto Spot (Utility Only)",
         "currency": "USD",
         "symbol_prefix": "$",
-        "tickers": ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "ADA-USD", "LINK-USD"],
+        "tickers": [
+            "BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD", "ADA-USD", "LINK-USD",
+            "BNB-USD", "AVAX-USD", "DOT-USD", "LTC-USD", "TRX-USD", "ATOM-USD", "NEAR-USD",
+            "XLM-USD", "ALGO-USD", "HBAR-USD", "ICP-USD", "FIL-USD", "BCH-USD", "ETC-USD",
+        ],
     },
     "forex_trial": {
         "label": "Forex & Gold (NON-SYARIAH • Trial Only)",
         "currency": "USD",
         "symbol_prefix": "$",
-        "tickers": ["GC=F", "SI=F", "EURUSD=X", "GBPUSD=X", "USDJPY=X", "AUDUSD=X"],
+        "tickers": [
+            "GC=F", "SI=F", "EURUSD=X", "GBPUSD=X", "USDJPY=X", "AUDUSD=X",
+            "USDCHF=X", "USDCAD=X", "NZDUSD=X", "EURJPY=X", "GBPJPY=X", "EURGBP=X", "AUDJPY=X",
+            "USDMYR=X", "USDSGD=X", "HG=F", "PL=F", "CL=F", "BZ=F", "NG=F",
+        ],
     },
 }
 
@@ -87,6 +107,25 @@ BURSA_NAMES: dict[str, str] = {
     "5225.KL": "IHH Healthcare",
     "5681.KL": "Petronas Dagangan",
     "5285.KL": "SD Guthrie",
+    "0097.KL": "ViTrox",
+    "0128.KL": "Frontken",
+    "5292.KL": "UWC Berhad",
+    "7084.KL": "QL Resources",
+    "5398.KL": "Gamuda",
+    "USDCHF=X": "USD / CHF",
+    "USDCAD=X": "USD / CAD",
+    "NZDUSD=X": "NZD / USD",
+    "EURJPY=X": "EUR / JPY",
+    "GBPJPY=X": "GBP / JPY",
+    "EURGBP=X": "EUR / GBP",
+    "AUDJPY=X": "AUD / JPY",
+    "USDMYR=X": "USD / MYR",
+    "USDSGD=X": "USD / SGD",
+    "HG=F": "Copper Futures",
+    "PL=F": "Platinum Futures",
+    "CL=F": "WTI Crude Oil",
+    "BZ=F": "Brent Crude Oil",
+    "NG=F": "Natural Gas",
 }
 
 TV_SYMBOL_MAP: dict[str, str] = {
@@ -122,6 +161,20 @@ TV_SYMBOL_MAP: dict[str, str] = {
     "GBPUSD=X": "OANDA:GBPUSD",
     "USDJPY=X": "OANDA:USDJPY",
     "AUDUSD=X": "OANDA:AUDUSD",
+    "USDCHF=X": "OANDA:USDCHF",
+    "USDCAD=X": "OANDA:USDCAD",
+    "NZDUSD=X": "OANDA:NZDUSD",
+    "EURJPY=X": "OANDA:EURJPY",
+    "GBPJPY=X": "OANDA:GBPJPY",
+    "EURGBP=X": "OANDA:EURGBP",
+    "AUDJPY=X": "OANDA:AUDJPY",
+    "USDMYR=X": "FX_IDC:USDMYR",
+    "USDSGD=X": "OANDA:USDSGD",
+    "HG=F": "COMEX:HG1!",
+    "PL=F": "NYMEX:PL1!",
+    "CL=F": "NYMEX:CL1!",
+    "BZ=F": "NYMEX:BB1!",
+    "NG=F": "NYMEX:NG1!",
 }
 
 

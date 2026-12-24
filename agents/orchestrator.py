@@ -19,6 +19,7 @@ from agents.fundamental import analyze_fundamentals_and_shariah
 from agents.sentinel import check_news_catalyst
 from agents.risk_officer import build_trade_plan
 from agents.tactician import predict_entry_and_pullout
+from agents.strategy_managers import run_strategy_managers
 
 
 GRADE_RANK = {"A+": 0, "B": 1, "WATCH": 2, "SKIP": 3, "BLOCKED": 4}
@@ -92,6 +93,25 @@ def _run_pipeline_for_symbol(
         market=market,
     )
 
+    # Step 7: 4 Strategy Managers (Scalp / Day / Swing / Position) + Council
+    try:
+        strategy_res = (
+            run_strategy_managers(
+                symbol=resolved_sym,
+                market=market,
+                scout=clean_scout,
+                chartist=chart_res,
+                fundamental=fund_res,
+                sentinel=news_res,
+                budget=budget,
+                shariah_only=shariah_only,
+            )
+            if clean_scout.get("ok")
+            else None
+        )
+    except Exception as exc:  # a manager failure must never break the scan
+        strategy_res = {"managers": [], "council": {"label": "ERROR", "note": str(exc)}}
+
     return {
         "symbol": resolved_sym,
         "display_name": clean_scout.get("display_name", resolved_sym),
@@ -103,7 +123,32 @@ def _run_pipeline_for_symbol(
         "sentinel": news_res,
         "risk_plan": risk_plan,
         "tactician": tactician_res,
+        "strategy": strategy_res,
     }
+
+
+def _style_picks(results: list[dict[str, Any]], top_n: int = 3) -> dict[str, list[dict[str, Any]]]:
+    """Top picks per trading style, ranked by each manager's own conviction."""
+    picks: dict[str, list[dict[str, Any]]] = {"scalp": [], "day": [], "swing": [], "position": []}
+    for r in results:
+        strat = r.get("strategy") or {}
+        for m in strat.get("managers", []):
+            if m.get("stance") == "BUY" and m.get("key") in picks:
+                picks[m["key"]].append(
+                    {
+                        "symbol": r["symbol"],
+                        "name": r.get("display_name", r["symbol"]),
+                        "confidence": m.get("confidence", 0),
+                        "headline": m.get("headline", ""),
+                        "entry": (m.get("plan") or {}).get("entry"),
+                        "sl": (m.get("plan") or {}).get("sl"),
+                        "tp1": (m.get("plan") or {}).get("tp1"),
+                    }
+                )
+    for k in picks:
+        picks[k].sort(key=lambda x: -x["confidence"])
+        picks[k] = picks[k][:top_n]
+    return picks
 
 
 def run_desk_scan(
@@ -220,6 +265,10 @@ def run_desk_scan(
                 if high_news
                 else "Tiada amaran news ekstrem dikesan."
             ),
+            "strategy": " | ".join(
+                f"{label}: {sum(1 for r in results if any(m.get('key') == key and m.get('stance') == 'BUY' for m in (r.get('strategy') or {}).get('managers', [])))} BUY"
+                for key, label in (("scalp", "Scalp"), ("day", "Day"), ("swing", "Swing"), ("position", "Position"))
+            ),
             "risk_officer": f"Semua pelan posisi dikira ikut bajet {preset['symbol_prefix']}{budget:,.0f} & had risk -1% (target 1:2).",
             "tactician": (
                 f"Enter Now: {len(enter_now)} | Wait Pullback: {len(wait_pb)} | Amaran Pull-Out: {len(pull_out)}."
@@ -227,5 +276,6 @@ def run_desk_scan(
             ),
         },
         "ceo_summary": ceo_summary,
+        "style_picks": _style_picks(results),
         "results": results,
     }

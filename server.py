@@ -1,5 +1,5 @@
 """
-Road to Pro Trader — Local FastAPI Server & 5-Agent Shariah AI Trading Desk
+Road to Pro Trader — Local FastAPI Server & 7-Agent + 4 Strategy Managers Shariah AI Trading Desk
 Run: python server.py  (or double-click start.bat)
 """
 
@@ -40,7 +40,7 @@ from agents.telegram_bot import (
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
 
-app = FastAPI(title="Road to Pro Trader — 5-Agent Shariah AI Trading Desk", version="2.0.0")
+app = FastAPI(title="Road to Pro Trader — 7-Agent + 4 Strategy Managers Shariah AI Trading Desk", version="2.0.0")
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 LAST_SCAN_CACHE: dict[str, Any] | None = None

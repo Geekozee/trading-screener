@@ -116,8 +116,77 @@ def send_message(text_html: str, bot_token: str = "", chat_id: str = "") -> dict
     return {"ok": bool(res.get("ok")), "result": res.get("result")}
 
 
+def _fmt_num(val: Any) -> str:
+    try:
+        v = float(val)
+        if v >= 100:
+            return f"{v:.2f}"
+        if v >= 1:
+            return f"{v:.3f}"
+        return f"{v:.5f}"
+    except Exception:
+        return "-"
+
+
+def _format_strategy_picks_block(scan_data: dict[str, Any], prefix: str) -> list[str]:
+    picks = scan_data.get("style_picks") or {}
+    if not any(picks.get(k) for k in ("scalp", "day", "swing", "position")):
+        return []
+    meta = [
+        ("scalp", "⚡ Scalp (5m)"),
+        ("day", "☀️ Day (1h)"),
+        ("swing", "🌊 Swing (1D)"),
+        ("position", "🏔️ Position (1D/1W)"),
+    ]
+    out = ["🧭 <b>STRATEGY MANAGERS (Top BUY):</b>"]
+    for key, label in meta:
+        items = picks.get(key) or []
+        if not items:
+            out.append(f"• {label}: <i>Tiada setup BUY</i>")
+            continue
+        chips = []
+        for it in items[:3]:
+            sym = html.escape(str(it.get("symbol", "")))
+            conf = int(it.get("confidence", 0))
+            tp1 = _fmt_num(it.get("tp1"))
+            sl = _fmt_num(it.get("sl"))
+            chips.append(f"<b>{sym}</b> ({conf}% • SL {prefix}{sl} / TP1 {prefix}{tp1})")
+        out.append(f"• {label}: " + ", ".join(chips))
+    out.append("")
+    return out
+
+
+def _format_strategy_managers_item(strategy: dict[str, Any] | None, prefix: str) -> list[str]:
+    if not strategy or not strategy.get("managers"):
+        return []
+    council = strategy.get("council") or {}
+    c_label = html.escape(str(council.get("label", "-")))
+    c_note = html.escape(str(council.get("note", "")))
+    out = [
+        f"🧭 <b>Strategy Managers — Council: {c_label}</b>",
+        f"<i>{c_note}</i>",
+    ]
+    for m in strategy["managers"]:
+        icon = html.escape(str(m.get("icon", "")))
+        name = html.escape(str(m.get("name", "")).replace(" Manager", ""))
+        tf = html.escape(str(m.get("timeframe", "")))
+        stance = html.escape(str(m.get("stance", "-")))
+        conf = int(m.get("confidence", 0))
+        tag = f"<b>{stance}{f' {conf}%' if conf else ''}</b>"
+        plan = m.get("plan")
+        if plan:
+            out.append(
+                f"• {icon} {name} ({tf}): {tag} | E {prefix}{_fmt_num(plan.get('entry'))} • SL {prefix}{_fmt_num(plan.get('sl'))} • TP1 {prefix}{_fmt_num(plan.get('tp1'))} ({plan.get('rr1')}R)"
+            )
+        else:
+            trig = html.escape(str(m.get("trigger") or m.get("headline") or "-"))
+            out.append(f"• {icon} {name} ({tf}): {tag} — {trig[:90]}")
+    out.append("")
+    return out
+
+
 def format_scan_briefing(scan_data: dict[str, Any]) -> str:
-    """Format the 5-Agent Desk scan into a crisp, scannable Telegram briefing."""
+    """Format the 7-Agent + 4 Strategy Managers scan into a crisp, scannable Telegram briefing."""
     prefix = html.escape(str(scan_data.get("symbol_prefix", "$")))
     market_label = html.escape(str(scan_data.get("market_label", "Market")))
     scanned_at = html.escape(str(scan_data.get("scanned_at", "")))
@@ -130,6 +199,8 @@ def format_scan_briefing(scan_data: dict[str, Any]) -> str:
         f"🎯 <b>CEO Briefing:</b> {ceo_summary}",
         "",
     ]
+
+    lines.extend(_format_strategy_picks_block(scan_data, prefix))
 
     results = scan_data.get("results", [])
     top_picks = [r for r in results if r.get("ok") and r.get("grade") in ("A+", "B")][:5]
@@ -173,6 +244,14 @@ def format_scan_briefing(scan_data: dict[str, Any]) -> str:
                 lines.append(
                     f"  ⏱️ Tactician ({tac.get('confidence_pct', 0)}%): <b>{html.escape(str(tac['action_label']))}</b> | Zon: {html.escape(str(tac.get('entry_zone', '-')))}"
                 )
+            strat = r.get("strategy") or {}
+            if strat.get("managers"):
+                co = html.escape(str((strat.get("council") or {}).get("label", "-")))
+                brief_m = " • ".join(
+                    f"{m.get('icon', '')}{str(m.get('key', ''))[:2].title()}:{m.get('stance', '-')}"
+                    for m in strat["managers"]
+                )
+                lines.append(f"  🧭 Council [{co}]: {html.escape(brief_m)}")
             lines.append(
                 f"  📰 News [{html.escape(str(n.get('risk_level', 'LOW')))}]: {html.escape(str(n.get('catalyst_flag', '-')))}"
             )
@@ -248,6 +327,8 @@ def format_single_stock_alert(item: dict[str, Any], prefix: str = "$") -> str:
                 "",
             ]
         )
+
+    lines.extend(_format_strategy_managers_item(item.get("strategy"), p))
 
     lines.append(f"📰 <b>News [{html.escape(str(n.get('risk_level', 'LOW')))}]:</b> {html.escape(str(n.get('catalyst_flag', '-')))}")
     return "\n".join(lines)
