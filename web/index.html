@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Road to Pro Trader — AI Desk</title>
-  <link rel="stylesheet" href="/static/style.css?v=21" />
+  <link rel="stylesheet" href="/static/style.css?v=23" />
 </head>
 <body>
   <header class="topbar">
@@ -76,6 +76,7 @@
     <section class="status-strip">
       <div class="ceo-line">
         <span class="ceo-tag">DESK</span>
+        <span class="regime-pill" id="regimeBadge" title="Market Regime &amp; Exposure Coach">REGIME: ...</span>
         <span id="ceoSummary">Ready — press <strong>Scan Market</strong>.</span>
       </div>
       <div class="agents-pills" id="agentsPills" title="7 Core Agents + 4 Strategy Managers">
@@ -108,8 +109,93 @@
         </div>
       </section>
 
-      <!-- Right: Performance Stat + Quick Journal -->
+      <!-- Right: Auto Paper-Bot + Performance Stat + Quick Journal -->
       <aside class="sidebar">
+        <!-- 24/7 Auto Paper-Trading Bot Cockpit -->
+        <section class="panel bot-panel" id="botPanel">
+          <div class="panel-header">
+            <div class="bot-title-wrap">
+              <span class="bot-orb" id="botOrb"></span>
+              <h2>Auto Paper-Bot</h2>
+              <span class="bot-badge" id="botStatusBadge">PAUSED</span>
+            </div>
+            <span class="muted" id="botLastCycle" style="font-size:0.7rem">RM0 Sim</span>
+          </div>
+
+          <div class="bot-equity-row">
+            <div>
+              <span class="hero-label">PAPER EQUITY</span>
+              <strong class="bot-eq-val" id="botEquity">$1,000.00</strong>
+            </div>
+            <div class="bot-pnl-col">
+              <strong id="botNetPnl" class="pos">+$0.00 (0.00%)</strong>
+              <span class="muted" id="botCashMeta">Cash $1,000.00</span>
+            </div>
+          </div>
+
+          <div class="bot-spark-wrap" id="botSparkWrap">
+            <svg viewBox="0 0 240 44" preserveAspectRatio="none" class="bot-spark-svg" id="botSparkSvg"></svg>
+          </div>
+
+          <div class="bot-regime-bar" id="botRegimeBar">
+            <span class="muted">Exposure Coach:</span>
+            <strong id="botRegimeText">Checking...</strong>
+          </div>
+
+          <div class="bot-mini-stats">
+            <div><span>WIN RATE</span><strong id="botWinRate">0%</strong></div>
+            <div><span>OPEN</span><strong id="botOpenCount">0/3</strong></div>
+            <div><span>MAX DD</span><strong id="botMaxDd">0.0%</strong></div>
+            <div><span>FEES</span><strong id="botFees">$0.00</strong></div>
+          </div>
+
+          <div class="bot-controls-row">
+            <select id="botMarketSel" aria-label="Bot Market">
+              <option value="us_scalp">US Shariah</option>
+              <option value="bursa">Bursa MY</option>
+              <option value="crypto">Crypto Spot</option>
+            </select>
+            <select id="botStyleSel" aria-label="Bot Strategy">
+              <option value="auto">Auto (Best)</option>
+              <option value="scalp">⚡ Scalp (5m)</option>
+              <option value="day">☀️ Day (1h)</option>
+              <option value="swing">🌊 Swing (1D)</option>
+              <option value="position">🏔️ Position</option>
+            </select>
+          </div>
+
+          <div class="bot-actions-row">
+            <button type="button" class="btn-success btn-sm" id="botToggleBtn">▶ Start 24/7</button>
+            <button type="button" class="btn-primary btn-sm" id="botStepBtn">Run 1 Cycle</button>
+            <button type="button" class="btn-ghost btn-sm" id="botResetBtn" title="Reset paper capital & trades">Reset</button>
+          </div>
+
+          <details class="bot-settings">
+            <summary>Risk Guardrails &amp; Settings</summary>
+            <div class="bot-cfg-grid">
+              <label><span>Capital</span><input type="number" id="botCfgCap" min="100" step="100" value="1000" /></label>
+              <label><span>Min Conf %</span><input type="number" id="botCfgConf" min="40" max="95" step="5" value="60" /></label>
+              <label><span>Max Pos</span><input type="number" id="botCfgMaxPos" min="1" max="10" step="1" value="3" /></label>
+              <label><span>Kill-Switch %</span><input type="number" id="botCfgKill" min="0.5" max="15" step="0.5" value="3" /></label>
+              <label><span>Scan (sec)</span><input type="number" id="botCfgInt" min="60" max="3600" step="30" value="180" /></label>
+              <button type="button" class="btn-primary btn-sm" id="botSaveCfgBtn" style="align-self:end">Save</button>
+            </div>
+          </details>
+
+          <div class="bot-subhead">
+            <span>OPEN POSITIONS</span>
+            <button type="button" class="bot-link-btn" id="botCloseAllBtn" hidden>Close All</button>
+          </div>
+          <div id="botOpenList" class="bot-open-list">
+            <div class="muted" style="font-size:0.72rem">No open paper positions.</div>
+          </div>
+
+          <div class="bot-subhead"><span>BOT FEED</span></div>
+          <ul id="botLogList" class="bot-log-list">
+            <li class="muted">Ready — press Run 1 Cycle or Start 24/7.</li>
+          </ul>
+        </section>
+
         <!-- Sleek Stat Hero Card -->
         <section class="panel stat-panel">
           <div class="panel-header">
@@ -230,6 +316,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=21"></script>
+  <script src="/static/app.js?v=23"></script>
 </body>
 </html>

@@ -684,3 +684,69 @@ button { font-family: inherit; cursor: pointer; }
 /* Fix: Quick Log inputs must shrink inside grid (no horizontal page scroll) */
 .form-row > *, .trade-form input { min-width: 0; width: 100%; }
 .mgr-levels span { overflow: visible; text-overflow: clip; }
+
+
+/* ===== 24/7 Auto Paper-Trading Bot Panel ===== */
+.bot-panel { border-color: rgba(59, 130, 246, 0.35); background: linear-gradient(180deg, rgba(14, 24, 42, 0.96), var(--surface)); }
+.bot-title-wrap { display: flex; align-items: center; gap: 7px; }
+.bot-orb { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; }
+.bot-orb.live { background: var(--green); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.65); animation: botPulse 1.8s infinite; }
+.bot-orb.kill { background: var(--red); box-shadow: 0 0 8px rgba(239, 68, 68, 0.7); }
+@keyframes botPulse {
+  0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.65); }
+  70% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+.bot-badge { font-size: 0.62rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); letter-spacing: 0.04em; }
+.bot-badge.live { color: var(--green); border-color: rgba(34, 197, 94, 0.5); background: var(--green-soft); }
+.bot-badge.kill { color: var(--red); border-color: rgba(239, 68, 68, 0.5); background: var(--red-soft); }
+
+.bot-equity-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+.bot-eq-val { display: block; font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.bot-pnl-col { text-align: right; display: flex; flex-direction: column; gap: 2px; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+
+.bot-spark-wrap { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 4px 6px; margin-bottom: 8px; height: 50px; }
+.bot-spark-svg { width: 100%; height: 100%; display: block; }
+
+.bot-mini-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-bottom: 9px; }
+.bot-mini-stats > div { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 5px 6px; display: flex; flex-direction: column; min-width: 0; }
+.bot-mini-stats span { font-size: 0.56rem; font-weight: 700; color: var(--muted); }
+.bot-mini-stats strong { font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+
+.bot-controls-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+.bot-controls-row select { width: 100%; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font-size: 0.76rem; }
+.bot-actions-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-bottom: 8px; }
+
+.bot-settings { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; margin-bottom: 9px; font-size: 0.72rem; }
+.bot-settings summary { cursor: pointer; font-weight: 700; color: var(--muted); }
+.bot-cfg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.bot-cfg-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 0.64rem; color: var(--muted); min-width: 0; }
+.bot-cfg-grid input { width: 100%; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 0.74rem; }
+
+.bot-subhead { display: flex; justify-content: space-between; align-items: center; font-size: 0.64rem; font-weight: 800; letter-spacing: 0.06em; color: var(--muted); margin: 8px 0 5px; }
+.bot-link-btn { background: none; border: none; color: var(--red); font-size: 0.66rem; font-weight: 700; cursor: pointer; padding: 0; }
+
+.bot-open-list { display: flex; flex-direction: column; gap: 5px; }
+.bot-pos-row { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; }
+.bot-pos-main { display: flex; align-items: center; gap: 5px; font-size: 0.76rem; }
+.bot-pos-tag { font-size: 0.58rem; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+.bot-pos-sub { font-size: 0.65rem; font-variant-numeric: tabular-nums; }
+.bot-x-btn { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 5px; width: 18px; height: 18px; line-height: 14px; cursor: pointer; padding: 0; font-size: 0.8rem; }
+.bot-x-btn:hover { color: var(--red); border-color: var(--red); }
+
+.bot-log-list { list-style: none; margin: 0; padding: 6px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; max-height: 115px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 0.67rem; }
+.bot-log-list li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 5px; line-height: 1.3; }
+.blog-t { color: var(--muted); font-variant-numeric: tabular-nums; }
+.blog-BUY, .blog-WIN, .blog-START { color: #86efac; }
+.blog-LOSS, .blog-KILL { color: #fca5a5; }
+.blog-WARN { color: #fcd34d; }
+
+
+/* ===== Market Regime & Exposure Coach + Smart Exit Badges ===== */
+.regime-pill { font-size: 0.65rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); white-space: nowrap; letter-spacing: 0.03em; }
+.regime-pill.reg-RISKON { color: var(--green); border-color: rgba(34, 197, 94, 0.5); background: var(--green-soft); }
+.regime-pill.reg-CAUTION { color: var(--amber); border-color: rgba(245, 158, 11, 0.5); background: var(--amber-soft); }
+.regime-pill.reg-DEFENSIVE { color: var(--red); border-color: rgba(239, 68, 68, 0.5); background: var(--red-soft); }
+.bot-regime-bar { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 0.68rem; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px; margin-bottom: 8px; }
+.warn-txt { color: var(--amber); }
+.bot-be-tag { font-size: 0.56rem; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: var(--green-soft); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.4); }

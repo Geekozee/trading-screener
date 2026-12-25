@@ -315,6 +315,7 @@
     meta.dataset.base = data.scanned_at.split(" ")[1] || data.scanned_at;
     meta.textContent = meta.dataset.base;
 
+    if (data.regime) renderRegimeBadge(data.regime);
     renderStylePicks(data);
     ["pillScout", "pillChartist", "pillFund", "pillSentinel", "pillRisk", "pillPricer", "pillTac", "pillStrat"].forEach((id) => {
       $(id)?.classList.add("active");
@@ -1037,8 +1038,244 @@
     }
   });
 
+  function renderRegimeBadge(reg) {
+    const el = $("regimeBadge");
+    if (!el || !reg) return;
+    const p = String(reg.posture || "CAUTION");
+    el.textContent = `${p} ${reg.exposure_cap_pct ?? 50}%`;
+    el.className = "regime-pill reg-" + p.replace(/[^A-Z]/g, "");
+    el.title = `${reg.label || ""} (${reg.score ?? 50}/100): ${reg.summary || ""}`;
+  }
+
+  async function loadMarketRegime(mkt) {
+    try {
+      const res = await fetch(`/api/regime?market=${encodeURIComponent(mkt || currentMarket)}`);
+      if (res.ok) renderRegimeBadge(await res.json());
+    } catch (_) {}
+  }
+
+  // ---------- 24/7 Auto Paper-Trading Bot Dashboard ----------
+  let botPollTimer = null;
+  let botConfigSynced = false;
+
+  function renderBotSparkline(curve, startCap) {
+    const svg = $("botSparkSvg");
+    if (!svg) return;
+    const pts = (curve || []).map((p) => Number(p.equity || startCap));
+    if (pts.length < 2) {
+      svg.innerHTML = `<line x1="0" y1="22" x2="240" y2="22" stroke="rgba(127,145,173,0.35)" stroke-width="1.5" stroke-dasharray="3 3" />`;
+      return;
+    }
+    const minV = Math.min(...pts, startCap);
+    const maxV = Math.max(...pts, startCap);
+    const span = Math.max(maxV - minV, startCap * 0.002, 1);
+    const toY = (v) => 40 - ((v - minV) / span) * 34;
+    const stepX = 240 / (pts.length - 1);
+    const coords = pts.map((v, i) => `${(i * stepX).toFixed(1)},${toY(v).toFixed(1)}`).join(" ");
+    const baseY = toY(startCap).toFixed(1);
+    const up = pts[pts.length - 1] >= startCap;
+    const stroke = up ? "#22c55e" : "#ef4444";
+    const fill = up ? "rgba(34,197,94,0.16)" : "rgba(239,68,68,0.16)";
+    svg.innerHTML = `
+      <line x1="0" y1="${baseY}" x2="240" y2="${baseY}" stroke="rgba(127,145,173,0.3)" stroke-width="1" stroke-dasharray="3 3" />
+      <polygon points="0,44 ${coords} 240,44" fill="${fill}" />
+      <polyline points="${coords}" fill="none" stroke="${stroke}" stroke-width="1.8" stroke-linejoin="round" />
+    `;
+  }
+
+  function renderBotStatus(data) {
+    if (!data || !data.account) return;
+    const a = data.account;
+    const c = data.config || {};
+    const px = data.prefix || "$";
+
+    const orb = $("botOrb");
+    const badge = $("botStatusBadge");
+    const toggleBtn = $("botToggleBtn");
+    const stepBtn = $("botStepBtn");
+
+    orb.className = "bot-orb" + (data.kill_switch_hit ? " kill" : data.running ? " live" : "");
+    badge.className = "bot-badge" + (data.kill_switch_hit ? " kill" : data.running ? " live" : "");
+    badge.textContent = data.kill_switch_hit ? "KILL-SWITCH" : data.running ? "LIVE 24/7" : "PAUSED";
+    toggleBtn.textContent = data.running ? "⏸ Pause" : "▶ Start 24/7";
+    toggleBtn.className = (data.running ? "btn-ghost" : "btn-success") + " btn-sm";
+    stepBtn.disabled = Boolean(data.cycle_busy);
+    stepBtn.textContent = data.cycle_busy ? "Scanning..." : "Run 1 Cycle";
+
+    $("botLastCycle").textContent = data.last_cycle_at ? data.last_cycle_at.split(" ")[1] : "RM0 Sim";
+    $("botEquity").textContent = `${px}${Number(a.equity).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const pnlEl = $("botNetPnl");
+    pnlEl.textContent = `${a.net_pnl >= 0 ? "+" : ""}${px}${Math.abs(a.net_pnl).toFixed(2)} (${a.net_pnl_pct >= 0 ? "+" : ""}${a.net_pnl_pct.toFixed(2)}%)`;
+    pnlEl.className = a.net_pnl >= 0 ? "pos" : "neg";
+    $("botCashMeta").textContent = `Cash ${px}${Number(a.cash).toFixed(2)}`;
+    if (data.regime && $("botRegimeText")) {
+      const reg = data.regime;
+      const p = String(reg.posture || "CAUTION");
+      const el = $("botRegimeText");
+      el.textContent = `${p} (${reg.exposure_cap_pct ?? 50}% size) • ${reg.benchmark || ""}`;
+      el.className = p === "RISK-ON" ? "pos" : p === "DEFENSIVE" ? "neg" : "warn-txt";
+      el.title = reg.summary || "";
+    }
+
+    $("botWinRate").textContent = `${a.win_rate}%`;
+    $("botOpenCount").textContent = `${a.open_count}/${c.max_positions || 3}`;
+    $("botMaxDd").textContent = `-${a.max_drawdown_pct}%`;
+    $("botFees").textContent = `${px}${Number(a.total_fees || 0).toFixed(2)}`;
+
+    if (!botConfigSynced) {
+      $("botMarketSel").value = c.market || "us_scalp";
+      $("botStyleSel").value = c.style || "auto";
+      $("botCfgCap").value = c.starting_capital || 1000;
+      $("botCfgConf").value = c.min_confidence || 60;
+      $("botCfgMaxPos").value = c.max_positions || 3;
+      $("botCfgKill").value = c.max_daily_loss_pct || 3;
+      $("botCfgInt").value = c.interval_sec || 180;
+      botConfigSynced = true;
+    }
+
+    renderBotSparkline(data.equity_curve, a.starting_capital);
+
+    const openList = $("botOpenList");
+    const closeAllBtn = $("botCloseAllBtn");
+    const openPos = data.open_positions || [];
+    closeAllBtn.hidden = openPos.length === 0;
+    if (!openPos.length) {
+      openList.innerHTML = `<div class="muted" style="font-size:0.72rem">No open paper positions.</div>`;
+    } else {
+      openList.innerHTML = openPos
+        .map((p) => {
+          const cls = p.unrealized_pnl >= 0 ? "pos" : "neg";
+          return `
+            <div class="bot-pos-row">
+              <div class="bot-pos-main">
+                <strong>${esc(p.symbol)}</strong>
+                <span class="bot-pos-tag">${esc(String(p.style || "").toUpperCase())} ${p.confidence}%</span>
+                ${p.be_armed ? `<span class="bot-be-tag" title="Breakeven &amp; Trailing Stop active">BE+TRAIL</span>` : ""}
+                <span class="${cls}" style="margin-left:auto;font-weight:800">${p.unrealized_pnl >= 0 ? "+" : ""}${px}${Math.abs(p.unrealized_pnl).toFixed(2)} (${p.unrealized_pct >= 0 ? "+" : ""}${p.unrealized_pct}%)</span>
+                <button type="button" class="bot-x-btn" data-bot-close="${p.id}" title="Close position">×</button>
+              </div>
+              <div class="bot-pos-sub muted">
+                ${p.shares} @ ${px}${fmtPrice(p.entry_price)} → ${px}${fmtPrice(p.last_price)} • SL ${px}${fmtPrice(p.stop_loss)} • TP ${px}${fmtPrice(p.take_profit)}
+              </div>
+            </div>`;
+        })
+        .join("");
+      openList.querySelectorAll("[data-bot-close]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const res = await fetch(`/api/bot/close/${btn.dataset.botClose}`, { method: "POST" });
+          if (res.ok) {
+            renderBotStatus(await res.json());
+            showToast("Bot position closed");
+          }
+        });
+      });
+    }
+
+    const logList = $("botLogList");
+    const logs = (data.logs || []).slice(0, 8);
+    logList.innerHTML = logs.length
+      ? logs
+          .map((l) => {
+            const t = String(l.ts || "").split(" ")[1] || "";
+            return `<li class="blog-${esc(l.level)}"><span class="blog-t">${esc(t)}</span><span>${esc(l.message)}</span></li>`;
+          })
+          .join("")
+      : `<li class="muted">Ready — press Run 1 Cycle or Start 24/7.</li>`;
+
+    // Poll every 5s when running or busy, else 20s
+    if (botPollTimer) clearTimeout(botPollTimer);
+    botPollTimer = setTimeout(loadBotStatus, data.running || data.cycle_busy ? 5000 : 20000);
+  }
+
+  async function loadBotStatus() {
+    try {
+      const res = await fetch("/api/bot/status");
+      if (res.ok) renderBotStatus(await res.json());
+    } catch (_) {}
+  }
+
+  async function saveBotConfig(overrides = {}) {
+    const payload = {
+      market: $("botMarketSel").value,
+      style: $("botStyleSel").value,
+      starting_capital: Number($("botCfgCap").value || 1000),
+      min_confidence: Number($("botCfgConf").value || 60),
+      max_positions: Number($("botCfgMaxPos").value || 3),
+      max_daily_loss_pct: Number($("botCfgKill").value || 3),
+      interval_sec: Number($("botCfgInt").value || 180),
+      ...overrides,
+    };
+    const res = await fetch("/api/bot/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      botConfigSynced = false;
+      renderBotStatus(await res.json());
+    }
+  }
+
+  $("botMarketSel")?.addEventListener("change", () => saveBotConfig());
+  $("botStyleSel")?.addEventListener("change", () => saveBotConfig());
+  $("botSaveCfgBtn")?.addEventListener("click", async () => {
+    await saveBotConfig();
+    showToast("Bot guardrails saved");
+  });
+
+  $("botToggleBtn")?.addEventListener("click", async () => {
+    const isRunning = $("botStatusBadge").textContent === "LIVE 24/7";
+    const res = await fetch(isRunning ? "/api/bot/stop" : "/api/bot/start", { method: "POST" });
+    if (res.ok) {
+      renderBotStatus(await res.json());
+      showToast(isRunning ? "Auto Paper-Bot paused" : "Auto Paper-Bot started (24/7)");
+    }
+  });
+
+  $("botStepBtn")?.addEventListener("click", async () => {
+    const btn = $("botStepBtn");
+    btn.disabled = true;
+    btn.textContent = "Scanning...";
+    try {
+      const res = await fetch("/api/bot/step", { method: "POST" });
+      if (res.ok) {
+        renderBotStatus(await res.json());
+        showToast("Bot cycle completed");
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("botCloseAllBtn")?.addEventListener("click", async () => {
+    const res = await fetch("/api/bot/close-all", { method: "POST" });
+    if (res.ok) {
+      renderBotStatus(await res.json());
+      showToast("All bot positions closed");
+    }
+  });
+
+  $("botResetBtn")?.addEventListener("click", async () => {
+    const cap = Number($("botCfgCap").value || 1000);
+    const res = await fetch("/api/bot/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ starting_capital: cap }),
+    });
+    if (res.ok) {
+      botConfigSynced = false;
+      renderBotStatus(await res.json());
+      showToast("Paper bot reset");
+    }
+  });
+
   updateSessionClock();
   setInterval(updateSessionClock, 30000);
   loadTelegramConfig();
   loadJournal();
+  loadBotStatus();
+  loadMarketRegime(currentMarket);
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => loadMarketRegime(btn.dataset.market));
+  });
 })();

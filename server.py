@@ -35,6 +35,8 @@ from agents.telegram_bot import (
     save_config,
     send_message,
 )
+from agents.auto_trader import BOT
+from agents.market_regime import get_market_regime
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -98,6 +100,22 @@ class QuotesRequest(BaseModel):
     symbols: list[str]
 
 
+class BotConfigRequest(BaseModel):
+    market: Optional[str] = None
+    style: Optional[str] = None
+    starting_capital: Optional[float] = None
+    min_confidence: Optional[int] = None
+    max_positions: Optional[int] = None
+    max_daily_loss_pct: Optional[float] = None
+    interval_sec: Optional[int] = None
+    shariah_only: Optional[bool] = None
+    notify_telegram: Optional[bool] = None
+
+
+class BotResetRequest(BaseModel):
+    starting_capital: Optional[float] = None
+
+
 def _fetch_fast_price(sym: str) -> tuple[str, float | None]:
     try:
         fi = yf.Ticker(sym).fast_info
@@ -128,6 +146,11 @@ def serve_index() -> FileResponse:
 @app.get("/api/watchlists")
 def get_watchlists():
     return WATCHLISTS
+
+
+@app.get("/api/regime")
+def api_regime(market: str = "us_scalp"):
+    return get_market_regime(market)
 
 
 @app.post("/api/quotes")
@@ -169,6 +192,7 @@ def api_scan(req: ScanRequest):
             tg_sent = False
 
     data["telegram_auto_sent"] = tg_sent
+    data["regime"] = get_market_regime(req.market)
     return data
 
 
@@ -293,6 +317,48 @@ def api_delete_trade(trade_id: int):
     if not ok:
         raise HTTPException(status_code=404, detail="Trade tidak dijumpai.")
     return {"deleted": True, "stats": get_journal_stats()}
+
+
+# --- 24/7 Auto Paper-Trader Bot Endpoints ---
+@app.get("/api/bot/status")
+def api_bot_status():
+    return BOT.get_status()
+
+
+@app.post("/api/bot/config")
+def api_bot_config(req: BotConfigRequest):
+    BOT.update_config(req.model_dump(exclude_none=True))
+    return BOT.get_status()
+
+
+@app.post("/api/bot/start")
+def api_bot_start():
+    return BOT.start()
+
+
+@app.post("/api/bot/stop")
+def api_bot_stop():
+    return BOT.stop()
+
+
+@app.post("/api/bot/step")
+def api_bot_step():
+    return BOT.run_cycle()
+
+
+@app.post("/api/bot/close/{trade_id}")
+def api_bot_close_one(trade_id: int):
+    return BOT.close_position(trade_id, reason="MANUAL CLOSE")
+
+
+@app.post("/api/bot/close-all")
+def api_bot_close_all():
+    return BOT.close_all_positions(reason="CLOSE ALL")
+
+
+@app.post("/api/bot/reset")
+def api_bot_reset(req: BotResetRequest):
+    return BOT.reset(req.starting_capital)
 
 
 if __name__ == "__main__":
