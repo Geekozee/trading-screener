@@ -4,6 +4,14 @@ An open-source, local-first, **RM0** Shariah-compliant trading & portfolio risk 
 
 Screens **US Stocks (Shariah-focused)**, **Bursa Malaysia (SC Malaysia SAC Shariah)**, and **Crypto Spot (Utility Only)** — plus an isolated **Forex & Gold (Non-Syariah Trial)** tab strictly for indicator observation.
 
+## Screenshots
+
+### AI Trading Desk, 4 Strategy Managers & Auto Paper-Bot
+![AI Trading Desk Cockpit](assets/cockpit-overview.png)
+
+### Quant & Risk Lab (VaR / CVaR Risk X-Ray, Drawdown Episodes & Shariah Guardrails)
+![Quant and Risk Lab Risk X-Ray](assets/quant-risk-xray.png)
+
 ---
 
 ## Architecture
