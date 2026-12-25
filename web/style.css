@@ -794,3 +794,64 @@ button { font-family: inherit; cursor: pointer; }
 .qtable { width: 100%; border-collapse: collapse; font-size: 0.7rem; font-variant-numeric: tabular-nums; }
 .qtable th, .qtable td { padding: 4px 6px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
 .qtable th { color: var(--muted); font-size: 0.62rem; text-transform: uppercase; }
+
+
+/* ===== Global Universal Market Search Bar ===== */
+.global-search-wrap { position: relative; flex: 1 1 280px; max-width: 440px; margin: 0 12px; }
+.global-search-input {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.78rem;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.global-search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+.global-search-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  z-index: 60;
+  max-height: 320px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.global-search-dropdown[hidden] { display: none; }
+.gsearch-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  padding: 7px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  font-size: 0.76rem;
+}
+.gsearch-item:hover { background: var(--surface-2); }
+.gsearch-tag { font-size: 0.58rem; font-weight: 800; padding: 2px 6px; border-radius: 5px; letter-spacing: 0.04em; white-space: nowrap; }
+.gtag-us_scalp { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
+.gtag-bursa { background: var(--green-soft); color: var(--green); }
+.gtag-crypto { background: var(--amber-soft); color: var(--amber); }
+.gtag-forex_trial { background: var(--red-soft); color: #fca5a5; }
+.gsearch-sym { font-weight: 800; white-space: nowrap; }
+.gsearch-name { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.gsearch-exch { font-size: 0.64rem; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+.gsearch-empty { padding: 8px 10px; font-size: 0.74rem; }
+@media (max-width: 820px) { .global-search-wrap { order: 3; flex: 1 1 100%; max-width: none; margin: 6px 0 0; } }

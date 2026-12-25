@@ -25,7 +25,7 @@ from agents.risk_officer import (
     list_trades,
     log_trade,
 )
-from agents.scout import WATCHLISTS
+from agents.scout import WATCHLISTS, BURSA_NAMES
 from agents.telegram_bot import (
     detect_chat_id,
     format_scan_briefing,
@@ -169,6 +169,89 @@ def serve_index() -> FileResponse:
 @app.get("/api/watchlists")
 def get_watchlists():
     return WATCHLISTS
+
+
+@app.get("/api/search")
+def api_search(q: str = ""):
+    """Universal RM0 market search across US Stocks, Bursa MY (.KL), Crypto Spot & FX/Gold."""
+    import json
+    import urllib.parse
+    import urllib.request
+
+    query = q.strip()
+    if len(query) < 1:
+        return {"results": []}
+
+    ql = query.lower()
+    ql_norm = "".join(ch for ch in ql if ch.isalnum() or ch.isspace()).strip()
+    results: list[dict[str, str]] = []
+    seen: set[str] = set()
+
+    # 1. Instant search across all built-in watchlists + Bursa display names
+    short_labels = {
+        "us_scalp": "US",
+        "bursa": "BURSA",
+        "crypto": "CRYPTO",
+        "forex_trial": "FX/GOLD",
+    }
+    for mkt, preset in WATCHLISTS.items():
+        for sym in preset["tickers"]:
+            name = BURSA_NAMES.get(sym, sym)
+            name_norm = "".join(ch for ch in name.lower() if ch.isalnum() or ch.isspace())
+            if ql in sym.lower() or ql in name.lower() or (ql_norm and ql_norm in name_norm):
+                if sym not in seen:
+                    seen.add(sym)
+                    results.append(
+                        {
+                            "symbol": sym,
+                            "name": name,
+                            "market": mkt,
+                            "market_tag": short_labels.get(mkt, "US"),
+                            "exchange": preset["currency"],
+                        }
+                    )
+
+    # 2. Live free Yahoo Finance autocomplete fallback for ANY ticker/company globally
+    if len(results) < 10 and len(query) >= 2:
+        try:
+            url = (
+                "https://query2.finance.yahoo.com/v1/finance/search?"
+                + urllib.parse.urlencode({"q": query, "quotesCount": 10, "newsCount": 0})
+            )
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 RoadToProTrader/1.0"})
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            for item in data.get("quotes") or []:
+                sym = str(item.get("symbol") or "").strip().upper()
+                if not sym or sym in seen:
+                    continue
+                qtype = str(item.get("quoteType") or "").upper()
+                if qtype not in ("EQUITY", "CRYPTOCURRENCY", "CURRENCY", "FUTURE", "ETF"):
+                    continue
+                if sym.endswith(".KL"):
+                    mkt = "bursa"
+                elif qtype == "CRYPTOCURRENCY" or sym.endswith("-USD"):
+                    mkt = "crypto"
+                elif qtype in ("CURRENCY", "FUTURE") or sym.endswith("=X") or sym.endswith("=F"):
+                    mkt = "forex_trial"
+                else:
+                    mkt = "us_scalp"
+                name = str(item.get("shortname") or item.get("longname") or sym)
+                exch = str(item.get("exchDisp") or item.get("exchange") or "")
+                seen.add(sym)
+                results.append(
+                    {
+                        "symbol": sym,
+                        "name": name,
+                        "market": mkt,
+                        "market_tag": short_labels.get(mkt, "US"),
+                        "exchange": exch,
+                    }
+                )
+        except Exception:
+            pass
+
+    return {"results": results[:12]}
 
 
 @app.get("/api/regime")

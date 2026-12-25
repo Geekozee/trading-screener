@@ -1524,6 +1524,117 @@
   }
   $("refreshCacheBtn")?.addEventListener("click", loadCacheStats);
 
+  // ---------- Universal Cross-Platform Market Search Bar ----------
+  let searchDebounce = null;
+  let lastSearchHits = [];
+
+  function closeSearchDropdown() {
+    const dd = $("globalSearchDropdown");
+    if (dd) dd.hidden = true;
+  }
+
+  async function selectGlobalMarketItem(item) {
+    closeSearchDropdown();
+    if (!item || !item.symbol) return;
+    const sym = String(item.symbol).toUpperCase();
+    const mkt = item.market || "us_scalp";
+
+    // Pre-fill Backtest Lab symbol too
+    if ($("btSymbol")) $("btSymbol").value = sym;
+    if ($("globalSearchInput")) $("globalSearchInput").value = `${sym} — ${item.name || sym}`;
+
+    // Switch active market tab if different
+    const tabBtn = document.querySelector(`.tab-btn[data-market="${mkt}"]`);
+    if (tabBtn && currentMarket !== mkt) {
+      tabBtn.click();
+    }
+
+    // If card already exists in current scan, expand & scroll straight to it
+    const existing = [...document.querySelectorAll(".stock-card")].find((c) => c.dataset.symbol === sym);
+    if (existing && currentMarket === mkt) {
+      existing.classList.add("expanded");
+      expandedSymbols.add(sym);
+      const hint = existing.querySelector(".expand-hint");
+      if (hint) hint.textContent = "Hide ▴";
+      existing.scrollIntoView({ behavior: "smooth", block: "center" });
+      existing.classList.add("flash");
+      setTimeout(() => existing.classList.remove("flash"), 1500);
+      return;
+    }
+
+    // Otherwise add to customTickers & trigger live scan, then expand it
+    if ($("customTickers")) $("customTickers").value = sym;
+    expandedSymbols.add(sym);
+    showToast(`Scanning ${sym} (${item.market_tag || mkt})...`);
+    await runScan();
+    const card = [...document.querySelectorAll(".stock-card")].find((c) => c.dataset.symbol === sym);
+    if (card) {
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      card.classList.add("flash");
+      setTimeout(() => card.classList.remove("flash"), 1500);
+    }
+  }
+
+  $("globalSearchInput")?.addEventListener("input", (e) => {
+    const q = e.target.value.trim();
+    const dd = $("globalSearchDropdown");
+    if (!dd) return;
+    if (!q) {
+      closeSearchDropdown();
+      return;
+    }
+    if (searchDebounce) clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        lastSearchHits = data.results || [];
+        if (!lastSearchHits.length) {
+          dd.innerHTML = `<div class="gsearch-empty muted">No match for "${esc(q)}" — press Enter to scan directly.</div>`;
+        } else {
+          dd.innerHTML = lastSearchHits
+            .map(
+              (r, i) => `
+              <button type="button" class="gsearch-item" data-sidx="${i}">
+                <span class="gsearch-tag gtag-${esc(r.market)}">${esc(r.market_tag)}</span>
+                <strong class="gsearch-sym">${esc(r.symbol)}</strong>
+                <span class="gsearch-name">${esc(r.name)}</span>
+                <span class="gsearch-exch muted">${esc(r.exchange || "")}</span>
+              </button>`
+            )
+            .join("");
+          dd.querySelectorAll(".gsearch-item").forEach((btn) => {
+            btn.addEventListener("click", () => selectGlobalMarketItem(lastSearchHits[Number(btn.dataset.sidx)]));
+          });
+        }
+        dd.hidden = false;
+      } catch (_) {}
+    }, 200);
+  });
+
+  $("globalSearchInput")?.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeSearchDropdown();
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (lastSearchHits.length) {
+        selectGlobalMarketItem(lastSearchHits[0]);
+      } else {
+        const raw = e.target.value.trim().toUpperCase();
+        if (!raw) return;
+        const mkt = raw.endsWith(".KL") || /^\d{4}$/.test(raw) ? "bursa" : raw.endsWith("-USD") ? "crypto" : currentMarket;
+        selectGlobalMarketItem({ symbol: raw, name: raw, market: mkt, market_tag: mkt.toUpperCase() });
+      }
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!$("globalSearchWrap")?.contains(e.target)) closeSearchDropdown();
+  });
+
   updateSessionClock();
   setInterval(updateSessionClock, 30000);
   loadTelegramConfig();

@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Road to Pro Trader — AI Desk</title>
-  <link rel="stylesheet" href="/static/style.css?v=26" />
+  <link rel="stylesheet" href="/static/style.css?v=27" />
 </head>
 <body>
   <header class="topbar">
@@ -12,6 +12,18 @@
       <div class="brand-dot" aria-hidden="true"></div>
       <h1>Road to Pro Trader</h1>
       <span class="shariah-chip">SHARIAH</span>
+    </div>
+
+    <div class="global-search-wrap" id="globalSearchWrap">
+      <input
+        type="search"
+        id="globalSearchInput"
+        class="global-search-input"
+        placeholder="Search any market (NVDA, 5225.KL, MR DIY, BTC, Gold...)"
+        autocomplete="off"
+        aria-label="Search all markets"
+      />
+      <div class="global-search-dropdown" id="globalSearchDropdown" hidden></div>
     </div>
 
     <div class="topbar-right">
@@ -385,6 +397,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=26"></script>
+  <script src="/static/app.js?v=27"></script>
 </body>
 </html>
