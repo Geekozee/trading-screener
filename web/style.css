@@ -790,3 +790,7 @@ button { font-family: inherit; cursor: pointer; }
 .qchips { display: flex; flex-wrap: wrap; gap: 5px; }
 .qchip { font-size: 0.68rem; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; }
 .qlist { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 3px; font-size: 0.72rem; }
+
+.qtable { width: 100%; border-collapse: collapse; font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+.qtable th, .qtable td { padding: 4px 6px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.qtable th { color: var(--muted); font-size: 0.62rem; text-transform: uppercase; }

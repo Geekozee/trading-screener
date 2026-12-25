@@ -37,7 +37,7 @@ from agents.telegram_bot import (
 )
 from agents.auto_trader import BOT
 from agents.market_regime import get_market_regime
-from agents.backtester import run_backtest_with_walkforward
+from agents.backtester import run_backtest_with_walkforward, sweep_watchlist_backtest, run_hyperopt
 from agents.risk_analytics import run_risk_xray
 from agents.shadow_replay import run_shadow_replay
 from agents.data_cache import get_cache_stats
@@ -122,6 +122,13 @@ class BotResetRequest(BaseModel):
 
 class BacktestRequest(BaseModel):
     symbol: str
+    market: str = "us_scalp"
+    style: str = "swing"
+    period: str = "2y"
+    capital: float = 1000.0
+
+
+class BacktestSweepRequest(BaseModel):
     market: str = "us_scalp"
     style: str = "swing"
     period: str = "2y"
@@ -383,6 +390,29 @@ def api_quant_backtest(req: BacktestRequest):
     if not req.symbol.strip():
         raise HTTPException(status_code=400, detail="Symbol is required.")
     return run_backtest_with_walkforward(
+        symbol=req.symbol,
+        market=req.market,
+        style=req.style,
+        period=req.period,
+        capital=max(100.0, req.capital),
+    )
+
+
+@app.post("/api/quant/backtest-sweep")
+def api_quant_backtest_sweep(req: BacktestSweepRequest):
+    return sweep_watchlist_backtest(
+        market=req.market,
+        style=req.style,
+        period=req.period,
+        capital=max(100.0, req.capital),
+    )
+
+
+@app.post("/api/quant/hyperopt")
+def api_quant_hyperopt(req: BacktestRequest):
+    if not req.symbol.strip():
+        raise HTTPException(status_code=400, detail="Symbol is required.")
+    return run_hyperopt(
         symbol=req.symbol,
         market=req.market,
         style=req.style,

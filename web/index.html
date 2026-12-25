@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Road to Pro Trader — AI Desk</title>
-  <link rel="stylesheet" href="/static/style.css?v=25" />
+  <link rel="stylesheet" href="/static/style.css?v=26" />
 </head>
 <body>
   <header class="topbar">
@@ -137,8 +137,10 @@
                 <option value="3y">3 Years</option>
               </select>
               <button type="button" class="btn-primary btn-sm" id="runBtBtn">Run Backtest</button>
+              <button type="button" class="btn-ghost btn-sm" id="sweepBtBtn" title="Test all tickers in active market tab">Sweep Watchlist</button>
+              <button type="button" class="btn-ghost btn-sm" id="runHyperoptBtn">⚡ Hyperopt</button>
             </div>
-            <div id="btOutput" class="qout muted">Run a 1–3y historical spot backtest with fees, slippage &amp; 70/30 Walk-Forward check.</div>
+            <div id="btOutput" class="qout muted">Run a 1–3y historical spot backtest (with Lookahead Check &amp; 70/30 Walk-Forward) or RM0 Hyperopt.</div>
           </div>
 
           <div class="qpane" id="qpane-xray">
@@ -383,6 +385,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=25"></script>
+  <script src="/static/app.js?v=26"></script>
 </body>
 </html>

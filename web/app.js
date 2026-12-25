@@ -1332,8 +1332,12 @@
       const ins = d.walk_forward.in_sample;
       const oos = d.walk_forward.out_of_sample;
       const vCls = d.verdict === "PASS" ? "pos" : d.verdict === "FAIL" ? "neg" : "warn-txt";
+      const la = d.lookahead_check || { passed: true, note: "" };
+      const laBadge = la.passed
+        ? `<span class="pos" title="${esc(la.note)}">✓ Zero Lookahead</span>`
+        : `<span class="neg" title="${esc(la.note)}">⚠ Lookahead Warning</span>`;
       out.innerHTML = `
-        <div class="qsummary"><strong class="${vCls}">[${esc(d.verdict)}]</strong> ${esc(d.verdict_note)} <span class="muted">(${esc(d.source)})</span></div>
+        <div class="qsummary"><strong class="${vCls}">[${esc(d.verdict)}]</strong> ${esc(d.verdict_note)} • ${laBadge} <span class="muted">(${esc(d.source)})</span></div>
         <div class="qgrid">
           <div><span>STRATEGY RET</span><strong class="${f.return_pct >= 0 ? "pos" : "neg"}">${f.return_pct >= 0 ? "+" : ""}${f.return_pct}%</strong></div>
           <div><span>BUY &amp; HOLD</span><strong>${f.buy_hold_pct >= 0 ? "+" : ""}${f.buy_hold_pct}%</strong></div>
@@ -1346,6 +1350,88 @@
         </div>`;
     } catch (err) {
       out.innerHTML = `<span class="neg">${esc(err.message)}</span>`;
+    }
+  });
+
+  $("runHyperoptBtn")?.addEventListener("click", async () => {
+    const out = $("btOutput");
+    const sym = ($("btSymbol").value || "").trim().toUpperCase();
+    if (!sym) return;
+    out.innerHTML = `<span class="muted">Running RM0 Hyperopt grid search on ${esc(sym)}...</span>`;
+    try {
+      const mkt = sym.endsWith(".KL") ? "bursa" : sym.endsWith("-USD") ? "crypto" : currentMarket;
+      const res = await fetch("/api/quant/hyperopt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          symbol: sym,
+          market: mkt,
+          style: $("btStyle").value,
+          period: $("btPeriod").value,
+          capital: Number($("budgetInput")?.value || 1000),
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.ok) throw new Error(d.error || d.detail || "Hyperopt failed");
+      const bp = d.best_params;
+      const ins = d.in_sample;
+      const oos = d.out_of_sample;
+      out.innerHTML = `
+        <div class="qsummary"><strong class="${d.improved_oos ? "pos" : "warn-txt"}">[HYPEROPT • ${d.evaluated_combos} COMBOS]</strong> ${esc(d.verdict_note)}</div>
+        <div class="qgrid">
+          <div><span>BEST SL / TP</span><strong>${bp.sl_mult}x / ${bp.tp_mult}x ATR</strong></div>
+          <div><span>BEST RSI BAND</span><strong>${bp.rsi_low} – ${bp.rsi_high}</strong></div>
+          <div><span>OPT OOS RET</span><strong class="${oos.return_pct >= 0 ? "pos" : "neg"}">${oos.return_pct >= 0 ? "+" : ""}${oos.return_pct}%</strong></div>
+          <div><span>BASE OOS RET</span><strong>${d.baseline_oos_return_pct >= 0 ? "+" : ""}${d.baseline_oos_return_pct}%</strong></div>
+        </div>
+        <div class="qwf">
+          <div><strong>In-Sample (70%):</strong> ${ins.return_pct >= 0 ? "+" : ""}${ins.return_pct}% • Win ${ins.win_rate}% • PF ${ins.profit_factor} (${ins.trades} trades)</div>
+          <div><strong>Out-of-Sample (30%):</strong> <span class="${oos.return_pct >= 0 ? "pos" : "neg"}">${oos.return_pct >= 0 ? "+" : ""}${oos.return_pct}%</span> • Win ${oos.win_rate}% • PF ${oos.profit_factor} (${oos.trades} trades)</div>
+        </div>`;
+    } catch (err) {
+      out.innerHTML = `<span class="neg">${esc(err.message)}</span>`;
+    }
+  });
+
+  $("sweepBtBtn")?.addEventListener("click", async () => {
+    const out = $("btOutput");
+    const btn = $("sweepBtBtn");
+    const mkt = currentMarket === "forex_trial" ? "us_scalp" : currentMarket;
+    btn.disabled = true;
+    out.innerHTML = `<span class="muted">Sweeping entire ${esc(mkt)} watchlist (Walk-Forward after fees)...</span>`;
+    try {
+      const res = await fetch("/api/quant/backtest-sweep", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          market: mkt,
+          style: $("btStyle").value,
+          period: $("btPeriod").value,
+          capital: Number($("budgetInput")?.value || 1000),
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.ok) throw new Error(d.detail || "Sweep failed");
+      const rows = (d.rows || [])
+        .map((r) => {
+          const cls = r.verdict === "PASS" ? "pos" : r.verdict === "FAIL" ? "neg" : "warn-txt";
+          return `<tr>
+            <td><strong>${esc(r.symbol)}</strong></td>
+            <td class="${cls}"><strong>${esc(r.verdict)}</strong></td>
+            <td class="${r.full_ret_pct >= 0 ? "pos" : "neg"}">${r.full_ret_pct >= 0 ? "+" : ""}${r.full_ret_pct}%</td>
+            <td class="${r.oos_ret_pct >= 0 ? "pos" : "neg"}">${r.oos_ret_pct >= 0 ? "+" : ""}${r.oos_ret_pct}%</td>
+            <td>${r.win_rate}% / ${r.profit_factor}</td>
+            <td>-${r.max_dd_pct}%</td>
+          </tr>`;
+        })
+        .join("");
+      out.innerHTML = `
+        <div class="qsummary"><strong>${esc(d.market_label)}</strong> (${esc(d.style.toUpperCase())} • ${esc(d.period)}): <span class="pos"><b>${d.pass_count} PASS</b></span> • <span class="warn-txt">${d.marginal_count} MARGINAL</span> • <span class="neg">${d.fail_count} FAIL</span> (${d.tested} tested)</div>
+        <div class="table-wrap"><table class="qtable"><thead><tr><th>Asset</th><th>WF</th><th>Full</th><th>OOS 30%</th><th>Win/PF</th><th>Max DD</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    } catch (err) {
+      out.innerHTML = `<span class="neg">${esc(err.message)}</span>`;
+    } finally {
+      btn.disabled = false;
     }
   });
 
