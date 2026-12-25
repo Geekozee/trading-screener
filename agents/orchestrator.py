@@ -20,6 +20,8 @@ from agents.sentinel import check_news_catalyst
 from agents.risk_officer import build_trade_plan
 from agents.tactician import predict_entry_and_pullout
 from agents.strategy_managers import run_strategy_managers
+from agents.market_regime import get_market_regime
+from agents.risk_analytics import build_failure_case
 
 
 GRADE_RANK = {"A+": 0, "B": 1, "WATCH": 2, "SKIP": 3, "BLOCKED": 4}
@@ -32,6 +34,7 @@ def _run_pipeline_for_symbol(
     shariah_only: bool = True,
     min_price: float | None = None,
     max_price: float | None = None,
+    regime: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     # Step 1: Scout fetches market data & volume
     scout_res = scan_ticker(symbol, market=market)
@@ -112,6 +115,21 @@ def _run_pipeline_for_symbol(
     except Exception as exc:  # a manager failure must never break the scan
         strategy_res = {"managers": [], "council": {"label": "ERROR", "note": str(exc)}}
 
+    # Step 8: "What Could Make This Trade Lose?" Devil's Advocate Card
+    failure_case = (
+        build_failure_case(
+            scout=clean_scout,
+            chartist=chart_res,
+            fundamental=fund_res,
+            sentinel=news_res,
+            risk_plan=risk_plan,
+            strategy=strategy_res,
+            regime=regime,
+        )
+        if clean_scout.get("ok")
+        else {"risk_level": "MODERATE", "reasons": ["No live price data."]}
+    )
+
     return {
         "symbol": resolved_sym,
         "display_name": clean_scout.get("display_name", resolved_sym),
@@ -124,6 +142,7 @@ def _run_pipeline_for_symbol(
         "risk_plan": risk_plan,
         "tactician": tactician_res,
         "strategy": strategy_res,
+        "failure_case": failure_case,
     }
 
 
@@ -168,6 +187,7 @@ def run_desk_scan(
             if cleaned and cleaned not in tickers:
                 tickers.insert(0, cleaned)
 
+    regime = get_market_regime(market)
     results: list[dict[str, Any]] = []
     filtered_out = 0
     with ThreadPoolExecutor(max_workers=8) as pool:
@@ -180,6 +200,7 @@ def run_desk_scan(
                 shariah_only,
                 min_price,
                 max_price,
+                regime,
             ): sym
             for sym in tickers
         }

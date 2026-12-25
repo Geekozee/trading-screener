@@ -23,6 +23,7 @@ from agents.orchestrator import run_desk_scan
 from agents.scout import WATCHLISTS
 from agents.telegram_bot import load_config as load_tg_config, send_message
 from agents.market_regime import get_market_regime
+from agents.risk_analytics import check_correlation_with_open, portfolio_correlation_summary
 
 
 DB_PATH = Path(__file__).resolve().parent.parent / "journal.db"
@@ -39,6 +40,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "notify_telegram": True,
     "respect_regime": True,
     "smart_exits": True,
+    "max_corr": 0.80,
 }
 
 
@@ -215,6 +217,7 @@ class AutoPaperTrader:
             cfg["max_positions"] = max(1, min(10, int(cfg["max_positions"])))
             cfg["max_daily_loss_pct"] = max(0.5, min(15.0, float(cfg["max_daily_loss_pct"])))
             cfg["interval_sec"] = max(60, min(3600, int(cfg["interval_sec"])))
+            cfg["max_corr"] = max(0.30, min(0.99, float(cfg.get("max_corr", 0.80))))
             if cfg["market"] not in ("us_scalp", "bursa", "crypto"):
                 cfg["market"] = "us_scalp"
             if cfg["style"] not in ("auto", "scalp", "day", "swing", "position"):
@@ -624,6 +627,16 @@ class AutoPaperTrader:
                         break
                     if cand["symbol"] in open_syms:
                         continue
+                    # Correlation / Concentration Guardrail (avoid stacking clones of the same bet)
+                    max_corr_lim = float(cfg.get("max_corr", 0.80))
+                    corr_chk = check_correlation_with_open(cand["symbol"], list(open_syms), threshold=max_corr_lim)
+                    if corr_chk["blocked"]:
+                        self._log_unlocked(
+                            conn,
+                            "WARN",
+                            f"CORR SKIP: {cand['symbol']} ({corr_chk['max_corr']:.2f} corr with {corr_chk['conflict_symbol']} ≥ {max_corr_lim:.2f})",
+                        )
+                        continue
                     plan = cand["plan"]
                     entry = float(plan["entry"])
                     sl = float(plan["sl"])
@@ -767,6 +780,7 @@ class AutoPaperTrader:
                 "last_error": self._last_error,
                 "prefix": _prefix_for(cfg["market"]),
                 "regime": get_market_regime(cfg["market"]),
+                "correlation": portfolio_correlation_summary([r["symbol"] for r in open_enriched]),
                 "config": cfg,
                 "account": {
                     "starting_capital": start_cap,

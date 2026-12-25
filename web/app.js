@@ -409,6 +409,9 @@
           `${(ta.macd_label || "MACD").split("(")[0].trim()} • RVOL ${s.rvol}x`,
           `Shariah: ${f.shariah_status || "REVIEW"} • News: ${n.risk_level || "LOW"}`,
         ];
+        const fc = item.failure_case || { risk_level: "LOW", reasons: [] };
+        const fcLevel = String(fc.risk_level || "LOW");
+        const fcReasons = (fc.reasons || []).slice(0, 4);
 
         const headlinesHtml = (n.headlines || [])
           .slice(0, 2)
@@ -530,6 +533,18 @@
                   <div class="muted" style="margin-top:4px; font-size:0.72rem">${esc(tac.entry_zone || "")}</div>
                 </div>
               </div>
+
+              ${fcReasons.length ? `
+              <!-- Devil's Advocate: What Could Make This Trade Lose? -->
+              <div class="fail-card fail-${esc(fcLevel)}">
+                <div class="fail-head">
+                  <span class="fail-title">⚠ WHY THIS COULD FAIL</span>
+                  <span class="fail-pill fail-${esc(fcLevel)}">${esc(fcLevel)} RISK</span>
+                </div>
+                <ul class="fail-list">
+                  ${fcReasons.map((x) => `<li>${esc(x)}</li>`).join("")}
+                </ul>
+              </div>` : ""}
 
               <!-- 4 Strategy Managers + Council -->
               ${renderStrategySection(item.strategy)}
@@ -1117,6 +1132,17 @@
       el.title = reg.summary || "";
     }
 
+    if (data.correlation && $("botCorrText")) {
+      const co = data.correlation;
+      const st = String(co.status || "DIVERSIFIED");
+      const el = $("botCorrText");
+      el.textContent = co.max_pair
+        ? `${st} (max ${co.max_corr} • ${co.max_pair})`
+        : `${st} (avg ${co.avg_corr})`;
+      el.className = st === "CONCENTRATED" ? "neg" : st === "MODERATE" ? "warn-txt" : "pos";
+      el.title = `30-day return correlation across open positions (avg ${co.avg_corr}, max ${co.max_corr}). Bot skips new entries >= ${c.max_corr ?? 0.80}.`;
+    }
+
     $("botWinRate").textContent = `${a.win_rate}%`;
     $("botOpenCount").textContent = `${a.open_count}/${c.max_positions || 3}`;
     $("botMaxDd").textContent = `-${a.max_drawdown_pct}%`;
@@ -1268,6 +1294,149 @@
       showToast("Paper bot reset");
     }
   });
+
+  // ---------- Quant & Risk Lab (Backtest, Risk X-Ray, Shadow Replay, Cache) ----------
+  let lastXrayMd = "";
+
+  document.querySelectorAll(".qtab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".qtab").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".qpane").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      $("qpane-" + btn.dataset.qtab)?.classList.add("active");
+      if (btn.dataset.qtab === "cache") loadCacheStats();
+    });
+  });
+
+  $("runBtBtn")?.addEventListener("click", async () => {
+    const out = $("btOutput");
+    const sym = ($("btSymbol").value || "").trim().toUpperCase();
+    if (!sym) return;
+    out.innerHTML = `<span class="muted">Running walk-forward backtest on ${esc(sym)}...</span>`;
+    try {
+      const mkt = sym.endsWith(".KL") ? "bursa" : sym.endsWith("-USD") ? "crypto" : currentMarket;
+      const res = await fetch("/api/quant/backtest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          symbol: sym,
+          market: mkt,
+          style: $("btStyle").value,
+          period: $("btPeriod").value,
+          capital: Number($("budgetInput")?.value || 1000),
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.ok) throw new Error(d.error || d.detail || "Backtest failed");
+      const f = d.full;
+      const ins = d.walk_forward.in_sample;
+      const oos = d.walk_forward.out_of_sample;
+      const vCls = d.verdict === "PASS" ? "pos" : d.verdict === "FAIL" ? "neg" : "warn-txt";
+      out.innerHTML = `
+        <div class="qsummary"><strong class="${vCls}">[${esc(d.verdict)}]</strong> ${esc(d.verdict_note)} <span class="muted">(${esc(d.source)})</span></div>
+        <div class="qgrid">
+          <div><span>STRATEGY RET</span><strong class="${f.return_pct >= 0 ? "pos" : "neg"}">${f.return_pct >= 0 ? "+" : ""}${f.return_pct}%</strong></div>
+          <div><span>BUY &amp; HOLD</span><strong>${f.buy_hold_pct >= 0 ? "+" : ""}${f.buy_hold_pct}%</strong></div>
+          <div><span>WIN / PF</span><strong>${f.win_rate}% • ${f.profit_factor}</strong></div>
+          <div><span>MAX DD / SHARPE</span><strong>-${f.max_drawdown_pct}% • ${f.sharpe}</strong></div>
+        </div>
+        <div class="qwf">
+          <div><strong>In-Sample (70%):</strong> ${ins.return_pct >= 0 ? "+" : ""}${ins.return_pct}% • Win ${ins.win_rate}% • PF ${ins.profit_factor} (${ins.trades} trades)</div>
+          <div><strong>Out-of-Sample (30%):</strong> <span class="${oos.return_pct >= 0 ? "pos" : "neg"}">${oos.return_pct >= 0 ? "+" : ""}${oos.return_pct}%</span> • Win ${oos.win_rate}% • PF ${oos.profit_factor} (${oos.trades} trades)</div>
+        </div>`;
+    } catch (err) {
+      out.innerHTML = `<span class="neg">${esc(err.message)}</span>`;
+    }
+  });
+
+  $("runXrayBtn")?.addEventListener("click", async () => {
+    const out = $("xrayOutput");
+    out.innerHTML = `<span class="muted">Computing VaR/CVaR, drawdowns &amp; volatility contribution...</span>`;
+    try {
+      const raw = ($("xraySymbols").value || "").trim();
+      const syms = raw ? raw.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean) : [];
+      const res = await fetch("/api/quant/risk-xray", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ symbols: syms }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.ok) throw new Error(d.error || d.detail || "Risk X-Ray failed");
+      lastXrayMd = d.markdown_report || "";
+      $("copyXrayMdBtn").hidden = !lastXrayMd;
+      const m = d.metrics;
+      const eps = (d.drawdown_episodes || [])
+        .map((e) => `<li><strong>${e.depth_pct}%</strong> (${esc(e.peak_date)} → ${esc(e.trough_date)} • ${e.open ? '<span class="neg">OPEN</span>' : esc(e.recovery_date)} • ${e.duration_bars}d)</li>`)
+        .join("");
+      const vols = (d.vol_contributions || [])
+        .map((v) => `<span class="qchip">${esc(v.symbol)} <b>${v.vol_contrib_pct}%</b> risk</span>`)
+        .join("");
+      out.innerHTML = `
+        <div class="qsummary"><strong>${esc(d.source_label)}</strong> (${d.bars}d) • Corr: <strong>${esc(d.correlation?.status || "-")}</strong> (${d.correlation?.avg_corr ?? 0})</div>
+        <div class="qgrid">
+          <div><span>VaR / CVaR 95%</span><strong class="neg">${m.var_95_pct}% / ${m.cvar_95_pct}%</strong></div>
+          <div><span>VaR / CVaR 99%</span><strong class="neg">${m.var_99_pct}% / ${m.cvar_99_pct}%</strong></div>
+          <div><span>SHARPE / SORTINO</span><strong>${m.sharpe} / ${m.sortino}</strong></div>
+          <div><span>MAX DRAWDOWN</span><strong class="neg">${m.max_drawdown_pct}%${m.open_drawdown ? " (OPEN)" : ""}</strong></div>
+        </div>
+        <div class="qchips">${vols}</div>
+        ${eps ? `<ul class="qlist">${eps}</ul>` : ""}`;
+    } catch (err) {
+      out.innerHTML = `<span class="neg">${esc(err.message)}</span>`;
+    }
+  });
+
+  $("copyXrayMdBtn")?.addEventListener("click", () => {
+    if (lastXrayMd) copyValue(lastXrayMd, "Risk X-Ray Markdown");
+  });
+
+  $("runShadowBtn")?.addEventListener("click", async () => {
+    const out = $("shadowOutput");
+    out.innerHTML = `<span class="muted">Replaying closed journal.db trades against strict SL/TP...</span>`;
+    try {
+      const src = $("shadowSource").value;
+      const res = await fetch(`/api/quant/shadow-replay?source=${encodeURIComponent(src)}`);
+      const d = await res.json();
+      if (!res.ok || !d.ok) throw new Error(d.detail || "Replay failed");
+      if (!d.trades_count) {
+        out.innerHTML = `<span class="muted">${esc(d.summary)}</span>`;
+        return;
+      }
+      const rows = (d.items || [])
+        .slice(0, 6)
+        .map((i) => `<li><strong>${esc(i.symbol)}</strong> [${esc(i.source)}] Actual <span class="${i.actual_pnl >= 0 ? "pos" : "neg"}">${i.actual_pnl >= 0 ? "+" : ""}${i.actual_pnl}</span> vs Shadow <strong>${i.shadow_pnl >= 0 ? "+" : ""}${i.shadow_pnl}</strong> (${esc(i.shadow_reason)}) • Gap <b>${i.discipline_gap >= 0 ? "+" : ""}${i.discipline_gap}</b></li>`)
+        .join("");
+      out.innerHTML = `
+        <div class="qsummary">${esc(d.summary)}</div>
+        <div class="qgrid">
+          <div><span>TRADES REPLAYED</span><strong>${d.trades_count}</strong></div>
+          <div><span>ACTUAL P&amp;L</span><strong class="${d.actual_total_pnl >= 0 ? "pos" : "neg"}">${d.actual_total_pnl >= 0 ? "+" : ""}${d.actual_total_pnl}</strong></div>
+          <div><span>SHADOW RULE P&amp;L</span><strong>${d.shadow_total_pnl >= 0 ? "+" : ""}${d.shadow_total_pnl}</strong></div>
+          <div><span>DISCIPLINE GAP</span><strong class="${d.discipline_gap >= 0 ? "pos" : "neg"}">${d.discipline_gap >= 0 ? "+" : ""}${d.discipline_gap}</strong></div>
+        </div>
+        <ul class="qlist">${rows}</ul>`;
+    } catch (err) {
+      out.innerHTML = `<span class="neg">${esc(err.message)}</span>`;
+    }
+  });
+
+  async function loadCacheStats() {
+    const out = $("cacheOutput");
+    if (!out) return;
+    try {
+      const res = await fetch("/api/quant/cache-stats");
+      const d = await res.json();
+      const recent = (d.recent || [])
+        .map((r) => `<span class="qchip">${esc(r.symbol)} (${esc(r.interval)}) • ${r.bars} bars • ${esc(r.source)}</span>`)
+        .join("");
+      out.innerHTML = `
+        <div class="qsummary"><strong>${d.cached_series}</strong> cached series • <strong>${d.total_bars}</strong> bars • <strong>${d.size_kb} KB</strong> on Data D:</div>
+        <div class="qchips">${recent || '<span class="muted">Cache empty — run a backtest or Risk X-Ray to populate.</span>'}</div>`;
+    } catch (err) {
+      out.innerHTML = `<span class="neg">${esc(err.message)}</span>`;
+    }
+  }
+  $("refreshCacheBtn")?.addEventListener("click", loadCacheStats);
 
   updateSessionClock();
   setInterval(updateSessionClock, 30000);

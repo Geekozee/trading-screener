@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Road to Pro Trader — AI Desk</title>
-  <link rel="stylesheet" href="/static/style.css?v=23" />
+  <link rel="stylesheet" href="/static/style.css?v=25" />
 </head>
 <body>
   <header class="topbar">
@@ -107,6 +107,69 @@
             Click <strong>Scan Market</strong> to load live signals. Tap any card to view targets &amp; zones.
           </div>
         </div>
+
+        <!-- Quant & Risk Lab (Zero-Credit Shariah Backtest, Risk X-Ray, Shadow Replay, Local Cache) -->
+        <section class="quant-lab" id="quantLab">
+          <div class="quant-head">
+            <div>
+              <span class="strat-title">QUANT &amp; RISK LAB</span>
+              <span class="muted" style="font-size:0.7rem; margin-left:6px">RM0 • Pure Python • Shariah Spot Only</span>
+            </div>
+            <div class="quant-tabs" role="tablist">
+              <button type="button" class="qtab active" data-qtab="bt">Backtest + WF</button>
+              <button type="button" class="qtab" data-qtab="xray">Risk X-Ray</button>
+              <button type="button" class="qtab" data-qtab="shadow">Shadow Replay</button>
+              <button type="button" class="qtab" data-qtab="cache">Data Cache</button>
+            </div>
+          </div>
+
+          <div class="qpane active" id="qpane-bt">
+            <div class="qbar">
+              <input type="text" id="btSymbol" placeholder="Symbol (e.g. NVDA, 5225.KL, BTC-USD)" value="NVDA" />
+              <select id="btStyle">
+                <option value="swing">🌊 Swing (1D)</option>
+                <option value="position">🏔️ Position (SMA200)</option>
+                <option value="day">☀️ Day (EMA9/20)</option>
+              </select>
+              <select id="btPeriod">
+                <option value="1y">1 Year</option>
+                <option value="2y" selected>2 Years</option>
+                <option value="3y">3 Years</option>
+              </select>
+              <button type="button" class="btn-primary btn-sm" id="runBtBtn">Run Backtest</button>
+            </div>
+            <div id="btOutput" class="qout muted">Run a 1–3y historical spot backtest with fees, slippage &amp; 70/30 Walk-Forward check.</div>
+          </div>
+
+          <div class="qpane" id="qpane-xray">
+            <div class="qbar">
+              <input type="text" id="xraySymbols" placeholder="Blank = Open Bot Positions, or type: NVDA, AAPL, 5225.KL" />
+              <button type="button" class="btn-primary btn-sm" id="runXrayBtn">Run Risk X-Ray</button>
+              <button type="button" class="btn-ghost btn-sm" id="copyXrayMdBtn" hidden>Copy MD</button>
+            </div>
+            <div id="xrayOutput" class="qout muted">Computes VaR/CVaR (95%/99%), Top 5 Drawdown Episodes, Sharpe/Sortino &amp; Volatility Contribution.</div>
+          </div>
+
+          <div class="qpane" id="qpane-shadow">
+            <div class="qbar">
+              <select id="shadowSource">
+                <option value="all">All Closed Trades (Manual + Bot)</option>
+                <option value="bot">Auto Paper-Bot Only</option>
+                <option value="manual">Manual Journal Only</option>
+              </select>
+              <button type="button" class="btn-primary btn-sm" id="runShadowBtn">Run Shadow Replay</button>
+            </div>
+            <div id="shadowOutput" class="qout muted">Replays closed journal.db trades against strict SL/TP rules to quantify discipline gaps.</div>
+          </div>
+
+          <div class="qpane" id="qpane-cache">
+            <div class="qbar">
+              <span class="muted" style="font-size:0.74rem">Local SQLite OHLCV Cache + Free Fallback (yfinance → Binance → OKX)</span>
+              <button type="button" class="btn-ghost btn-sm" id="refreshCacheBtn">Refresh</button>
+            </div>
+            <div id="cacheOutput" class="qout muted">Click Refresh to view cached bars and data sources.</div>
+          </div>
+        </section>
       </section>
 
       <!-- Right: Auto Paper-Bot + Performance Stat + Quick Journal -->
@@ -140,6 +203,10 @@
           <div class="bot-regime-bar" id="botRegimeBar">
             <span class="muted">Exposure Coach:</span>
             <strong id="botRegimeText">Checking...</strong>
+          </div>
+          <div class="bot-regime-bar" id="botCorrBar">
+            <span class="muted">Corr Guard (&lt;0.80):</span>
+            <strong id="botCorrText">DIVERSIFIED</strong>
           </div>
 
           <div class="bot-mini-stats">
@@ -316,6 +383,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=23"></script>
+  <script src="/static/app.js?v=25"></script>
 </body>
 </html>

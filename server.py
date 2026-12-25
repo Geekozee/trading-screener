@@ -37,6 +37,10 @@ from agents.telegram_bot import (
 )
 from agents.auto_trader import BOT
 from agents.market_regime import get_market_regime
+from agents.backtester import run_backtest_with_walkforward
+from agents.risk_analytics import run_risk_xray
+from agents.shadow_replay import run_shadow_replay
+from agents.data_cache import get_cache_stats
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -114,6 +118,18 @@ class BotConfigRequest(BaseModel):
 
 class BotResetRequest(BaseModel):
     starting_capital: Optional[float] = None
+
+
+class BacktestRequest(BaseModel):
+    symbol: str
+    market: str = "us_scalp"
+    style: str = "swing"
+    period: str = "2y"
+    capital: float = 1000.0
+
+
+class RiskXrayRequest(BaseModel):
+    symbols: list[str] = []
 
 
 def _fetch_fast_price(sym: str) -> tuple[str, float | None]:
@@ -359,6 +375,35 @@ def api_bot_close_all():
 @app.post("/api/bot/reset")
 def api_bot_reset(req: BotResetRequest):
     return BOT.reset(req.starting_capital)
+
+
+# --- Quant & Risk Lab Endpoints (100% RM0, Shariah Spot Long-Only) ---
+@app.post("/api/quant/backtest")
+def api_quant_backtest(req: BacktestRequest):
+    if not req.symbol.strip():
+        raise HTTPException(status_code=400, detail="Symbol is required.")
+    return run_backtest_with_walkforward(
+        symbol=req.symbol,
+        market=req.market,
+        style=req.style,
+        period=req.period,
+        capital=max(100.0, req.capital),
+    )
+
+
+@app.post("/api/quant/risk-xray")
+def api_quant_risk_xray(req: RiskXrayRequest):
+    return run_risk_xray(symbols=req.symbols or None)
+
+
+@app.get("/api/quant/shadow-replay")
+def api_quant_shadow_replay(source: str = "all"):
+    return run_shadow_replay(source=source)
+
+
+@app.get("/api/quant/cache-stats")
+def api_quant_cache_stats():
+    return get_cache_stats()
 
 
 if __name__ == "__main__":
